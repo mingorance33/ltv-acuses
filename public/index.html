@@ -1,0 +1,2081 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Control de Acuses de Recibo · LTVs No Publicadas (ICECOF)</title>
+  <script>
+    window.__pdfMinMissing = false;
+    window.__pdfWorkerMissing = false;
+  </script>
+  <script src="./pdf.min.js" onerror="window.__pdfMinMissing = true;"></script>
+  <script src="./pdf.worker.min.js" onerror="window.__pdfWorkerMissing = true;"></script>
+  <style>
+    :root {
+      --bg-main: #090e1a;
+      --bg-card: #111827;
+      --bg-card-alt: #162033;
+      --bg-input: #0b1220;
+      --border: #24324d;
+      --border-light: #33466b;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --accent-blue: #38bdf8;
+      --accent-blue-bg: rgba(56, 189, 248, 0.14);
+      --ok-green: #10b981;
+      --ok-green-bg: rgba(16, 185, 129, 0.14);
+      --warn-amber: #f59e0b;
+      --warn-amber-bg: rgba(245, 158, 11, 0.14);
+      --danger-red: #ef4444;
+      --danger-red-bg: rgba(239, 68, 68, 0.16);
+      --radius: 12px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      line-height: 1.4;
+      min-height: 100vh;
+      padding: 16px 20px 48px;
+    }
+
+    body.drag-active::after {
+      content: "Suelta aquí el boletín PDF de ICECOF";
+      position: fixed;
+      inset: 14px;
+      background: rgba(9, 14, 26, 0.92);
+      border: 3px dashed var(--accent-blue);
+      border-radius: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--accent-blue);
+      z-index: 9999;
+      pointer-events: none;
+    }
+
+    .container {
+      max-width: 1640px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .topbar {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background: var(--accent-blue-bg);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent-blue);
+      font-weight: 800;
+      font-size: 1.05rem;
+      letter-spacing: 0.5px;
+    }
+
+    .brand h1 { font-size: 1.12rem; font-weight: 700; color: #fff; }
+    .brand p { font-size: 0.8rem; color: var(--text-muted); }
+
+    .status-cluster {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .clock-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 7px 13px;
+      font-family: var(--font-mono);
+      font-size: 0.92rem;
+      color: var(--text-main);
+    }
+
+    .global-badge {
+      padding: 8px 15px;
+      border-radius: 9px;
+      font-weight: 700;
+      font-size: 0.88rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-muted);
+    }
+
+    .global-badge.pending {
+      background: var(--warn-amber-bg);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fbbf24;
+    }
+
+    .global-badge.complete {
+      background: var(--ok-green-bg);
+      border-color: rgba(16, 185, 129, 0.5);
+      color: #34d399;
+    }
+
+    .lib-warning-banner {
+      display: none;
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid var(--warn-amber);
+      color: #fde68a;
+      padding: 12px 16px;
+      border-radius: var(--radius);
+      font-size: 0.88rem;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .lib-warning-banner.visible { display: flex; }
+
+    .control-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 1.9fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 1024px) {
+      .control-grid { grid-template-columns: 1fr; }
+    }
+
+    .dropzone {
+      position: relative;
+      background: linear-gradient(145deg, #111b2e, #0d1524);
+      border: 2px dashed var(--border-light);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      min-height: 112px;
+    }
+
+    .dropzone:hover {
+      border-color: var(--accent-blue);
+      background: #142138;
+    }
+
+    .dropzone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+      z-index: 20;
+    }
+
+    .dropzone-title {
+      font-weight: 700;
+      font-size: 0.96rem;
+      color: var(--accent-blue);
+      margin-bottom: 4px;
+      pointer-events: none;
+    }
+
+    .dropzone-sub {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .meta-panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .meta-fields {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 720px) {
+      .meta-fields { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .meta-item {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 11px;
+    }
+
+    .meta-label {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-dim);
+      margin-bottom: 2px;
+    }
+
+    .meta-value {
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: #fff;
+      font-family: var(--font-mono);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .toolbar-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button, select {
+      font-family: inherit;
+      font-size: 0.8rem;
+      border-radius: 8px;
+      border: 1px solid var(--border-light);
+      background: var(--bg-card-alt);
+      color: var(--text-main);
+      padding: 7px 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-weight: 600;
+    }
+
+    button:hover:not(:disabled), select:hover {
+      border-color: var(--accent-blue);
+      background: #1d2b44;
+    }
+
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-primary {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #fff;
+    }
+
+    .btn-primary:hover:not(:disabled) { background: #0369a1; }
+
+    .btn-danger {
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: var(--danger-red-bg);
+      border-color: var(--danger-red);
+    }
+
+    .urgent-banner {
+      display: none;
+      background: var(--danger-red-bg);
+      border: 1px solid var(--danger-red);
+      color: #fecaca;
+      padding: 11px 16px;
+      border-radius: var(--radius);
+      font-weight: 700;
+      font-size: 0.9rem;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .urgent-banner.visible { display: flex; }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      gap: 10px;
+    }
+
+    .section-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* 7 MESAS COMPACTAS DE 1 CLIC */
+    .desks-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 12px;
+    }
+
+    @media (max-width: 1320px) {
+      .desks-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+    @media (max-width: 780px) {
+      .desks-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .desk-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      transition: all 0.2s;
+    }
+
+    .desk-card.pending {
+      border-color: rgba(245, 158, 11, 0.45);
+      box-shadow: inset 0 3px 0 var(--warn-amber);
+    }
+
+    .desk-card.confirmed {
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0.14), var(--bg-card));
+      border-color: var(--ok-green);
+      box-shadow: inset 0 3px 0 var(--ok-green);
+    }
+
+    .desk-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .desk-name { font-weight: 800; font-size: 1rem; color: #fff; }
+
+    .desk-pill {
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 3px 7px;
+      border-radius: 6px;
+      text-transform: uppercase;
+      background: var(--bg-input);
+      color: var(--text-dim);
+      border: 1px solid var(--border);
+    }
+
+    .desk-card.pending .desk-pill {
+      background: var(--warn-amber-bg);
+      color: #fbbf24;
+      border-color: rgba(245, 158, 11, 0.4);
+    }
+
+    .desk-card.confirmed .desk-pill {
+      background: var(--ok-green-bg);
+      color: #34d399;
+      border-color: rgba(16, 185, 129, 0.45);
+    }
+
+    .btn-confirm {
+      width: 100%;
+      padding: 13px 10px;
+      border-radius: 8px;
+      font-weight: 800;
+      font-size: 0.82rem;
+      letter-spacing: 0.3px;
+      border: none;
+      background: #0ea5e9;
+      color: #04101d;
+    }
+
+    .btn-confirm:hover:not(:disabled) {
+      background: #38bdf8;
+      transform: translateY(-1px);
+    }
+
+    .desk-stamp {
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: 8px;
+      padding: 8px 6px;
+      text-align: center;
+    }
+
+    .desk-stamp-time {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #34d399;
+    }
+
+    .btn-undo {
+      background: transparent;
+      border: none;
+      color: var(--text-dim);
+      font-size: 0.72rem;
+      text-decoration: underline;
+      padding: 2px 4px;
+      margin-top: 4px;
+    }
+
+    .btn-undo:hover { color: #fca5a5; background: transparent; }
+
+    /* TABLA FIEL AL ORIGINAL ICECOF */
+    .card-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border-light);
+      border-radius: 9px;
+    }
+
+    table.icecof-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+    }
+
+    table.icecof-table th {
+      background: #0c1322;
+      color: #cbd5e1;
+      font-size: 0.69rem;
+      font-weight: 700;
+      text-align: center;
+      padding: 7px 8px;
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    table.icecof-table th.sub-th {
+      background: #0f172a;
+      color: var(--text-muted);
+      font-size: 0.65rem;
+      padding: 4px 7px;
+    }
+
+    table.icecof-table td {
+      padding: 8px 8px;
+      border: 1px solid var(--border);
+      vertical-align: middle;
+      color: var(--text-main);
+    }
+
+    table.icecof-table tr.linea-group-row td {
+      background: #17233b;
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.8rem;
+      letter-spacing: 0.3px;
+      padding: 7px 10px;
+      text-align: left;
+    }
+
+    table.icecof-table tr.data-row:hover td {
+      background: rgba(56, 189, 248, 0.05);
+    }
+
+    .cell-center { text-align: center; }
+    .cell-mono { font-family: var(--font-mono); white-space: nowrap; text-align: center; }
+    .code-ltv { font-family: var(--font-mono); color: var(--accent-blue); font-weight: 700; text-align: center; white-space: nowrap; }
+
+    .via-pill {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 5px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-light);
+      font-family: var(--font-mono);
+      font-weight: 700;
+    }
+
+    .vel-badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 0.76rem;
+    }
+    .vel-low { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.5); }
+    .vel-mid { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.5); }
+    .vel-high { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.5); }
+
+    .x-mark {
+      display: inline-block;
+      font-weight: 800;
+      font-family: var(--font-mono);
+      color: #fbbf24;
+      font-size: 0.85rem;
+    }
+
+    .flag-chip {
+      display: inline-block;
+      font-size: 0.7rem;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(148, 163, 184, 0.14);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      color: #cbd5e1;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 32px 16px;
+      color: var(--text-dim);
+      font-size: 0.88rem;
+    }
+
+    .pdf-viewer-section { display: none; }
+    .pdf-viewer-section.visible { display: block; }
+
+    .pdf-canvas-list {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      background: #060a12;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 16px;
+      max-height: 760px;
+      overflow-y: auto;
+    }
+
+    .pdf-canvas-list canvas {
+      max-width: 100%;
+      height: auto;
+      border-radius: 6px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+      background: #fff;
+    }
+
+    /* MODALES */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 7, 18, 0.78);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-light);
+      border-radius: 14px;
+      width: 100%;
+      max-width: 1120px;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-box.small { max-width: 520px; }
+
+    .modal-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal-footer {
+      padding: 12px 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .form-field { display: flex; flex-direction: column; gap: 4px; }
+    .form-field.full { grid-column: 1 / -1; }
+
+    .form-field label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .form-field input {
+      background: var(--bg-input);
+      border: 1px solid var(--border-light);
+      border-radius: 7px;
+      padding: 8px 10px;
+      color: #fff;
+      font-size: 0.85rem;
+    }
+
+    .edit-row-card {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+    }
+
+    @media (max-width: 900px) {
+      .edit-row-card { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    .edit-row-card input {
+      background: var(--bg-card);
+      border: 1px solid var(--border-light);
+      border-radius: 6px;
+      padding: 5px 7px;
+      color: #fff;
+      font-size: 0.78rem;
+      width: 100%;
+    }
+
+    .edit-row-card label {
+      font-size: 0.65rem;
+      color: var(--text-dim);
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .toast-container {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 2000;
+    }
+
+    .toast {
+      background: #1e293b;
+      border: 1px solid var(--accent-blue);
+      color: #fff;
+      padding: 11px 15px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+    }
+
+    .toast.error {
+      background: #450a0a;
+      border-color: var(--danger-red);
+      color: #fecaca;
+    }
+
+    /* ===== Multiusuario (v8) ===== */
+    .conn { font-size: 0.9rem; color: var(--ok-green); line-height: 1; }
+    .conn.off { color: var(--danger-red); }
+    .who-btn { font-weight: 700; }
+    body:not(.is-sup) .sup-only { display: none !important; }
+    body:not(.is-sup) .dropzone { display: none; }
+    body:not(.is-sup) .control-grid { grid-template-columns: 1fr; }
+    .desks-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+    .desk-card.mine { outline: 2px solid var(--accent-blue); outline-offset: 2px; }
+    .me-tag {
+      font-size: 0.62rem; font-weight: 800; padding: 2px 5px; border-radius: 5px;
+      background: var(--accent-blue-bg); color: var(--accent-blue); border: 1px solid rgba(56,189,248,.4);
+      vertical-align: middle; margin-left: 4px;
+    }
+    .desk-by { font-size: 0.8rem; font-weight: 700; color: #d1fae5; margin-top: 3px; word-break: break-word; }
+    .desk-wait { font-size: 0.78rem; color: var(--text-dim); text-align: center; padding: 12px 4px; }
+    .role-hint {
+      display: none; background: var(--accent-blue-bg); border: 1px solid rgba(56,189,248,.4);
+      color: #bae6fd; padding: 10px 16px; border-radius: var(--radius); font-size: 0.86rem; font-weight: 600;
+    }
+    .role-hint.visible { display: block; }
+
+    .log-head { font-size: 0.82rem; color: var(--text-muted); margin-bottom: 8px; }
+    .log-row {
+      display: grid; grid-template-columns: 28px 90px 1fr 150px 110px; gap: 10px; align-items: center;
+      padding: 7px 10px; border-bottom: 1px solid var(--border); font-size: 0.85rem;
+    }
+    .log-n { color: var(--text-dim); font-family: var(--font-mono); }
+    .log-desk { font-weight: 800; color: #fff; }
+    .log-by { color: #d1fae5; font-weight: 600; }
+    .log-time { font-family: var(--font-mono); color: #34d399; font-size: 0.8rem; }
+    .log-delay { font-family: var(--font-mono); color: var(--text-muted); font-size: 0.78rem; text-align: right; }
+    .log-pending { margin-top: 10px; color: #fbbf24; font-size: 0.86rem; }
+    .log-done { margin-top: 10px; color: #34d399; font-weight: 700; font-size: 0.86rem; }
+    @media (max-width: 720px) {
+      .log-row { grid-template-columns: 24px 70px 1fr; }
+      .log-time, .log-delay { grid-column: 2 / 4; text-align: left; }
+    }
+
+    .who-section { border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .who-title { font-weight: 800; font-size: 0.9rem; color: var(--accent-blue); }
+    .who-error { color: #fca5a5; font-size: 0.84rem; min-height: 1.2em; font-weight: 600; }
+    .form-field select { width: 100%; padding: 9px 10px; }
+    /* v9: sin nombres */
+    .log-row { grid-template-columns: 28px 90px 150px 110px; }
+    @media (max-width: 720px) { .log-row { grid-template-columns: 24px 70px 1fr; } }
+
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">CRC</div>
+        <div>
+          <h1>Control de Acuses de Recibo · LTVs No Publicadas (ICECOF)</h1>
+          <p id="brandSub">Panel operativo de confirmación en 1 clic para las 7 mesas</p>
+        </div>
+      </div>
+      <div class="status-cluster">
+        <span class="conn" id="connDot" title="Conexión con el servidor">●</span>
+        <div class="clock-box" id="liveClock">--/--/---- --:--:--</div>
+        <div class="global-badge" id="globalStatusBadge">
+          <span id="globalCounterText">SIN BOLETÍN ACTIVO</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- ALERTA DE LIBRERÍAS LOCALES FALTANTES -->
+    <div class="lib-warning-banner" id="libWarningBanner">
+      <div>
+        <strong>⚠️ Faltan librerías PDF.js en este directorio:</strong>
+        <span id="libWarningText"></span>
+      </div>
+      <button type="button" onclick="document.getElementById('libWarningBanner').classList.remove('visible')">Entendido</button>
+    </div>
+
+    <section class="control-grid">
+      <div class="dropzone" id="dropZone">
+        <input type="file" id="pdfFileInput" accept="application/pdf,.pdf" />
+        <div class="dropzone-title">📂 Cargar o arrastrar PDF de ICECOF</div>
+        <div class="dropzone-sub" id="dropStatusText">Haz clic aquí o arrastra el archivo PDF a cualquier parte de la ventana</div>
+      </div>
+
+      <div class="meta-panel">
+        <div class="meta-fields">
+          <div class="meta-item">
+            <div class="meta-label">Boletín / Código</div>
+            <div class="meta-value" id="metaBoletin">--</div>
+          </div>
+          <div class="meta-item">
+            <div class="meta-label">Delegación</div>
+            <div class="meta-value" id="metaDelegacion">--</div>
+          </div>
+          <div class="meta-item">
+            <div class="meta-label">Días afectados</div>
+            <div class="meta-value" id="metaDias">--</div>
+          </div>
+          <div class="meta-item">
+            <div class="meta-label">Fecha petición</div>
+            <div class="meta-value" id="metaFechaPeticion">--</div>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div class="toolbar-group">
+            <select id="historySelect" class="sup-only" title="Historial de boletines archivados">
+              <option value="">Historial de Boletines (0)</option>
+            </select>
+            <button type="button" class="sup-only" id="btnEditHeader" disabled>Editar cabecera / Nota urgente</button>
+          </div>
+          <div class="toolbar-group">
+            <button type="button" class="btn-primary" id="btnCopyActa" disabled>Copiar Acta de Acuses</button>
+            <button type="button" class="btn-danger sup-only" id="btnClearPanel" disabled>Vaciar Panel</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="urgent-banner" id="urgentBanner">
+      <span>⚠️ AVISO OPERATIVO URGENTE:</span>
+      <span id="urgentBannerText"></span>
+    </div>
+
+    <section>
+      <div class="section-header">
+        <div class="section-title">Estado de Recepción por Mesa</div>
+      </div>
+      <div class="desks-grid" id="desksGrid"></div>
+    </section>
+
+    <section class="card-box" id="logSection">
+      <div class="section-header">
+        <div class="section-title">Registro de acuses (orden de llegada)</div>
+      </div>
+      <div id="logBody"></div>
+    </section>
+
+    <section class="card-box">
+      <div class="section-header">
+        <div class="section-title">
+          LTVs No Publicadas de Red Convencional
+          <span class="flag-chip" id="ltvCountBadge">0 LTVs</span>
+        </div>
+        <button type="button" class="sup-only" id="btnEditRows" disabled>Editar filas LTV</button>
+      </div>
+      <div class="table-wrap">
+        <table class="icecof-table">
+          <thead>
+            <tr>
+              <th rowspan="2">(CÓDIGO LTV)</th>
+              <th rowspan="2">Trayecto / Estación</th>
+              <th rowspan="2">Vía</th>
+              <th rowspan="2">Km.Ini</th>
+              <th rowspan="2">Km.Fin</th>
+              <th rowspan="2">Veloc.</th>
+              <th rowspan="2">Motivo</th>
+              <th colspan="2">Establecimiento</th>
+              <th colspan="2">Finalización prevista</th>
+              <th colspan="2">Supresión</th>
+              <th rowspan="2">Horario<br>LTV</th>
+              <th rowspan="2">CSV</th>
+              <th rowspan="2">Desplaza<br>hacia</th>
+              <th rowspan="2">Sólo<br>vehic.<br>cabeza</th>
+              <th colspan="2">No señalizada</th>
+              <th rowspan="2">Observaciones</th>
+            </tr>
+            <tr>
+              <th class="sub-th">Fecha</th>
+              <th class="sub-th">Hora</th>
+              <th class="sub-th">Fecha</th>
+              <th class="sub-th">Hora</th>
+              <th class="sub-th">Fecha</th>
+              <th class="sub-th">Hora</th>
+              <th class="sub-th">Vía</th>
+              <th class="sub-th">Sistema</th>
+            </tr>
+          </thead>
+          <tbody id="ltvTableBody">
+            <tr>
+              <td colspan="20" class="empty-state">
+                Sin boletín activo. Arrastra o selecciona un PDF de ICECOF para extraer las limitaciones y habilitar las mesas.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card-box pdf-viewer-section" id="pdfViewerSection">
+      <div class="section-header">
+        <div class="section-title">
+          Documento Original PDF
+          <span class="flag-chip" id="pdfFilenameBadge">boletin.pdf</span>
+        </div>
+        <a id="btnDownloadPdf" href="#" target="_blank" download="boletin_ltv.pdf" style="color: var(--accent-blue); font-size: 0.84rem; font-weight: 700; text-decoration: none;">
+          ⬇️ Descargar / Abrir PDF original
+        </a>
+      </div>
+      <div class="pdf-canvas-list" id="pdfCanvasContainer"></div>
+    </section>
+  </div>
+
+  <!-- MODAL EDITAR CABECERA -->
+  <div class="modal-backdrop" id="editHeaderModal">
+    <div class="modal-box small">
+      <div class="modal-header">
+        <strong>Editar Datos de Cabecera y Nota Urgente</strong>
+        <button type="button" id="btnCloseHeaderModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="form-field">
+            <label>Boletín / Código</label>
+            <input type="text" id="inpBoletin" />
+          </div>
+          <div class="form-field">
+            <label>Delegación</label>
+            <input type="text" id="inpDelegacion" />
+          </div>
+          <div class="form-field">
+            <label>Días afectados</label>
+            <input type="text" id="inpDias" />
+          </div>
+          <div class="form-field">
+            <label>Fecha y hora petición</label>
+            <input type="text" id="inpFechaPeticion" />
+          </div>
+          <div class="form-field full">
+            <label>Nota Operativa Urgente (dejar vacío para ocultar)</label>
+            <input type="text" id="inpUrgentNote" placeholder="Ej: Precaución especial en Línea 400" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btnCancelHeaderModal">Cancelar</button>
+        <button type="button" class="btn-primary" id="btnSaveHeaderModal">Guardar cambios</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL EDITAR FILAS LTV -->
+  <div class="modal-backdrop" id="editRowsModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <strong>Editar Limitaciones (sin perder firmas de las mesas)</strong>
+        <button type="button" id="btnCloseRowsModal">✕</button>
+      </div>
+      <div class="modal-body" id="editRowsContainer"></div>
+      <div class="modal-footer">
+        <button type="button" id="btnAddRowModal">+ Añadir fila LTV</button>
+        <button type="button" id="btnCancelRowsModal">Cancelar</button>
+        <button type="button" class="btn-primary" id="btnSaveRowsModal">Guardar tabla</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script>
+    (function () {
+      "use strict";
+      const SUP_PAGE = "mesa" === "sup";
+      const TOKEN_KEY = "crc_token_v8";
+      const BASE_TITLE = document.title;
+      const POLL_MS = 4000;
+      const $ = (id) => document.getElementById(id);
+
+      if (window.pdfjsLib) {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = "./pdf.worker.min.js";
+      }
+
+      // ---------- Utilidades ----------
+      const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+      const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+      const lsDel = (k) => { try { localStorage.removeItem(k); } catch (e) {} };
+
+      function escapeHtml(str) {
+        return String(str == null ? "" : str)
+          .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      }
+
+      function formatNow() {
+        const d = new Date();
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      }
+
+      function parseStamp(s) {
+        const m = String(s || "").match(/^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2}):(\d{2})$/);
+        return m ? Date.UTC(+m[3], +m[2] - 1, +m[1], +m[4], +m[5], +m[6]) : null;
+      }
+
+      function formatDelay(ms) {
+        if (ms == null || ms < 0) return "";
+        const s = Math.round(ms / 1000);
+        if (s < 60) return `+${s} s`;
+        const m = Math.floor(s / 60);
+        if (m < 60) return `+${m} min ${String(s % 60).padStart(2, "0")} s`;
+        return `+${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min`;
+      }
+
+      function showToast(msg, isError = false) {
+        const container = $("toastContainer");
+        const el = document.createElement("div");
+        el.className = "toast" + (isError ? " error" : "");
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(() => el.remove(), 5500);
+      }
+
+      function beep() {
+        try {
+          const C = window.AudioContext || window.webkitAudioContext;
+          const ctx = new C();
+          const o = ctx.createOscillator();
+          const g = ctx.createGain();
+          o.connect(g); g.connect(ctx.destination);
+          o.frequency.value = 880; g.gain.value = 0.08;
+          o.start();
+          setTimeout(() => { o.stop(); ctx.close(); }, 400);
+        } catch (e) {}
+      }
+
+      function readFileAsArrayBuffer(file) {
+        if (typeof file.arrayBuffer === "function") return file.arrayBuffer();
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(reader.error || new Error("Error leyendo archivo"));
+          reader.readAsArrayBuffer(file);
+        });
+      }
+
+      function bufToBase64(buf) {
+        const bytes = new Uint8Array(buf);
+        let bin = "";
+        const CH = 0x8000;
+        for (let i = 0; i < bytes.length; i += CH) {
+          bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+        }
+        return btoa(bin);
+      }
+
+      // ---------- Estado ----------
+      const emptyState = () => ({
+        active: false, id: "", boletin: "--", delegacion: "--", dias: "--", fechaPeticion: "--",
+        urgentNote: "", filename: "", rows: [], hasPdf: false, uploadedAt: "", numDesks: 7, desks: {}
+      });
+
+      let state = emptyState();
+      let version = -1;
+      let firstLoad = true;
+      let tempEditRows = [];
+      let isProcessingPdf = false;
+      let historyItems = [];
+      let pdfShownFor = null;
+      let libCheckDone = false;
+      let wasOffline = false;
+
+      let token = SUP_PAGE ? (lsGet(TOKEN_KEY) || "") : "";
+      const N = () => state.numDesks || 7;
+      const isSupMode = () => SUP_PAGE && !!token;
+
+      // ---------- API ----------
+      async function api(path, opts = {}) {
+        const headers = {};
+        if (token) headers["Authorization"] = "Bearer " + token;
+        if (opts.body) headers["Content-Type"] = "application/json";
+        const res = await fetch(path, {
+          method: opts.method || "GET",
+          headers,
+          body: opts.body ? JSON.stringify(opts.body) : undefined,
+          cache: "no-store"
+        });
+        let data = null;
+        try { data = await res.json(); } catch (e) {}
+        if (!res.ok) {
+          const err = new Error((data && data.error) || ("Error " + res.status));
+          err.status = res.status;
+          err.data = data;
+          throw err;
+        }
+        return data;
+      }
+
+      function setConn(ok) {
+        const dot = $("connDot");
+        dot.classList.toggle("off", !ok);
+        dot.title = ok ? "Conectado con el servidor" : "Sin conexión con el servidor";
+        if (!ok && !wasOffline) showToast("⚠️ Sin conexión con el servidor. Reintentando…", true);
+        if (ok && wasOffline) showToast("Conexión recuperada.");
+        wasOffline = !ok;
+      }
+
+      function dropSupervisorSession(msg) {
+        token = ""; lsDel(TOKEN_KEY);
+        applyRole();
+        if (msg) showToast(msg, true);
+      }
+
+      async function poll(force = false) {
+        try {
+          const data = await api("/api/state" + (force || version < 0 ? "" : "?v=" + version));
+          setConn(true);
+          if (SUP_PAGE && token && data.supervisor === false) {
+            dropSupervisorSession("La sesión de supervisor ha caducado. Vuelve a entrar con el PIN.");
+            openWho();
+          }
+          if (data.unchanged) return;
+
+          const prevId = state.id;
+          state = Object.assign(emptyState(), data);
+          version = data.version;
+
+          if (!firstLoad && state.active && state.id !== prevId && !SUP_PAGE) {
+            showToast(`📢 Nuevo boletín: ${state.boletin}. Revísalo y confirma.`);
+            beep();
+          }
+          firstLoad = false;
+
+          renderAll();
+          syncPdfViewer();
+          if (isSupMode()) refreshHistory();
+        } catch (e) {
+          setConn(false);
+        }
+      }
+
+      async function refreshHistory() {
+        if (!isSupMode()) return;
+        try {
+          historyItems = (await api("/api/history")).items || [];
+          renderHistorySelect();
+        } catch (e) {}
+      }
+
+      // ---------- Acceso del supervisor (solo supervisor.html) ----------
+      function applyRole() {
+        document.body.classList.toggle("is-sup", isSupMode());
+        const btn = $("btnWho");
+        if (btn) btn.textContent = isSupMode() ? "🛡 Supervisor · Cerrar sesión" : "🛡 Entrar con PIN";
+        if (isSupMode() && !libCheckDone) { libCheckDone = true; checkLocalLibrariesOnStartup(); }
+        if (isSupMode()) refreshHistory();
+        renderAll();
+      }
+
+      function openWho() {
+        if (!SUP_PAGE) return;
+        $("inpPin").value = "";
+        $("whoError").textContent = "";
+        $("whoModal").classList.add("open");
+        setTimeout(() => $("inpPin").focus(), 50);
+      }
+      const closeWho = () => { if ($("whoModal")) $("whoModal").classList.remove("open"); };
+
+      if (SUP_PAGE) {
+        $("btnWho").addEventListener("click", () => {
+          if (isSupMode()) { dropSupervisorSession("Sesión de supervisor cerrada."); openWho(); }
+          else openWho();
+        });
+        $("btnCloseWho").addEventListener("click", closeWho);
+
+        async function enterSupervisor() {
+          const pin = $("inpPin").value;
+          if (!pin) { $("whoError").textContent = "Introduce el PIN."; return; }
+          $("btnEnterSup").disabled = true;
+          try {
+            const r = await api("/api/login", { method: "POST", body: { pin } });
+            token = r.token; lsSet(TOKEN_KEY, token);
+            closeWho();
+            applyRole();
+            showToast("Sesión de supervisor iniciada.");
+          } catch (e) {
+            $("whoError").textContent = e.message;
+          } finally {
+            $("btnEnterSup").disabled = false;
+          }
+        }
+        $("btnEnterSup").addEventListener("click", enterSupervisor);
+        $("inpPin").addEventListener("keydown", (e) => { if (e.key === "Enter") enterSupervisor(); });
+      }
+
+      // ---------- Librerías PDF ----------
+      function getMissingPdfLibraries() {
+        const missing = [];
+        if (window.__pdfMinMissing || typeof window.pdfjsLib === "undefined") missing.push("pdf.min.js");
+        if (window.__pdfWorkerMissing || typeof window.pdfjsWorker === "undefined") missing.push("pdf.worker.min.js");
+        return missing;
+      }
+
+      function checkLocalLibrariesOnStartup() {
+        const missing = getMissingPdfLibraries();
+        if (missing.length > 0) {
+          $("libWarningText").textContent = `No se ha encontrado ${missing.join(" ni ")} junto a index.html. Sin ellas no se extrae la tabla automáticamente.`;
+          $("libWarningBanner").classList.add("visible");
+        }
+      }
+
+      // ---------- Render ----------
+      function renderAll() {
+        const act = state.active;
+        $("metaBoletin").textContent = act ? (state.boletin || "--") : "--";
+        $("metaDelegacion").textContent = act ? (state.delegacion || "--") : "--";
+        $("metaDias").textContent = act ? (state.dias || "--") : "--";
+        $("metaFechaPeticion").textContent = act ? (state.fechaPeticion || "--") : "--";
+
+        const total = N();
+        const badge = $("globalStatusBadge");
+        const counterText = $("globalCounterText");
+        const confirmedCount = Object.values(state.desks).filter((d) => d.confirmed).length;
+
+        badge.classList.remove("pending", "complete");
+        if (!act) {
+          counterText.textContent = "SIN BOLETÍN ACTIVO";
+        } else if (confirmedCount === total) {
+          badge.classList.add("complete");
+          counterText.textContent = `COMPLETADO · ${total} / ${total} MESAS`;
+        } else {
+          badge.classList.add("pending");
+          counterText.textContent = `PENDIENTE · ${confirmedCount} / ${total} MESAS`;
+        }
+
+        const urgentBanner = $("urgentBanner");
+        if (act && state.urgentNote && state.urgentNote.trim()) {
+          $("urgentBannerText").textContent = state.urgentNote.trim();
+          urgentBanner.classList.add("visible");
+        } else {
+          urgentBanner.classList.remove("visible");
+        }
+
+        $("btnEditHeader").disabled = !act;
+        $("btnCopyActa").disabled = !act;
+        $("btnClearPanel").disabled = !act;
+        $("btnEditRows").disabled = !act;
+        $("brandSub").textContent = `Panel operativo de confirmación en 1 clic para las ${total} mesas`;
+
+        const hint = $("roleHint");
+        if (hint) {
+          hint.textContent = "Modo solo lectura. Pulsa «Entrar con PIN» para subir boletines.";
+          hint.classList.toggle("visible", !isSupMode());
+        }
+
+        renderDesks();
+        renderLog();
+        renderTable();
+        renderHistorySelect();
+        updateTitle();
+      }
+
+      function updateTitle() {
+        const total = N();
+        const done = Object.values(state.desks).filter((d) => d.confirmed).length;
+        document.title = state.active ? `(${done}/${total}) ${BASE_TITLE}` : BASE_TITLE;
+      }
+
+      function renderDesks() {
+        const grid = $("desksGrid");
+        grid.innerHTML = "";
+
+        for (let i = 1; i <= N(); i++) {
+          const d = state.desks[i] || { confirmed: false, timestamp: "" };
+          const card = document.createElement("div");
+          card.className = "desk-card" + (state.active ? (d.confirmed ? " confirmed" : " pending") : "");
+          const statusLabel = !state.active ? "EN ESPERA" : (d.confirmed ? "ENTERADO" : "PENDIENTE");
+
+          let body;
+          if (!state.active) {
+            body = `<div class="desk-wait">En espera de boletín</div>`;
+          } else if (d.confirmed) {
+            body = `<div class="desk-stamp">
+                <div class="desk-stamp-time">✔ ${escapeHtml(d.timestamp)}</div>
+                <button type="button" class="btn-undo" data-desk-undo="${i}">Deshacer</button>
+              </div>`;
+          } else if (SUP_PAGE) {
+            body = `<div class="desk-wait">Esperando acuse</div>`;
+          } else {
+            body = `<button type="button" class="btn-confirm" data-desk-confirm="${i}">CONFIRMAR ENTERADO</button>`;
+          }
+
+          card.innerHTML = `
+            <div class="desk-top">
+              <span class="desk-name">Mesa ${i}</span>
+              <span class="desk-pill">${statusLabel}</span>
+            </div>
+            ${body}`;
+          grid.appendChild(card);
+        }
+      }
+
+      function renderLog() {
+        const el = $("logBody");
+        if (!state.active) {
+          el.innerHTML = `<div class="empty-state">Sin boletín activo.</div>`;
+          return;
+        }
+        const t0 = parseStamp(state.uploadedAt);
+        const acks = [];
+        const pendingList = [];
+        for (let i = 1; i <= N(); i++) {
+          const d = state.desks[i];
+          if (d && d.confirmed) acks.push(Object.assign({ desk: i }, d));
+          else pendingList.push(`Mesa ${i}`);
+        }
+        acks.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+
+        let html = `<div class="log-head">Boletín publicado: <strong>${escapeHtml(state.uploadedAt || "--")}</strong></div>`;
+        if (acks.length) {
+          html += acks.map((a, idx) => {
+            const t = parseStamp(a.timestamp);
+            return `<div class="log-row">
+              <span class="log-n">${idx + 1}</span>
+              <span class="log-desk">Mesa ${a.desk}</span>
+              <span class="log-time">${escapeHtml(a.timestamp)}</span>
+              <span class="log-delay">${t0 != null && t != null ? formatDelay(t - t0) : ""}</span>
+            </div>`;
+          }).join("");
+        } else {
+          html += `<div class="empty-state">Todavía no ha acusado recibo ninguna mesa.</div>`;
+        }
+        html += pendingList.length
+          ? `<div class="log-pending">Faltan por acusar: <strong>${pendingList.join(", ")}</strong></div>`
+          : `<div class="log-done">✔ Todas las mesas han acusado recibo.</div>`;
+        el.innerHTML = html;
+      }
+
+      function renderTable() {
+        const tbody = document.getElementById("ltvTableBody");
+        const countBadge = document.getElementById("ltvCountBadge");
+        countBadge.textContent = `${state.rows.length} LTV${state.rows.length === 1 ? "" : "s"}`;
+
+        if (!state.active) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="20" class="empty-state">
+                Sin boletín activo. Arrastra o selecciona un PDF de ICECOF para extraer las limitaciones y habilitar las mesas.
+              </td>
+            </tr>`;
+          return;
+        }
+
+        if (state.rows.length === 0) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="20" class="empty-state">
+                Boletín cargado en el visor inferior. Si no se extrajeron filas automáticamente, puedes añadirlas con <strong>"Editar filas LTV"</strong>.
+              </td>
+            </tr>`;
+          return;
+        }
+
+        let html = "";
+        let lastLineaHeader = null;
+
+        for (const row of state.rows) {
+          const lineaFull = [row.lineaCodigo, row.lineaNombre].filter(Boolean).join(" ").trim();
+          if (lineaFull && lineaFull !== lastLineaHeader) {
+            lastLineaHeader = lineaFull;
+            html += `
+              <tr class="linea-group-row">
+                <td colspan="20">${escapeHtml(lineaFull)}</td>
+              </tr>`;
+          }
+
+          const velNum = parseInt(String(row.velocidad || "").replace(/\D/g, ""), 10);
+          let velClass = "vel-high";
+          if (!isNaN(velNum)) {
+            if (velNum <= 30) velClass = "vel-low";
+            else if (velNum <= 60) velClass = "vel-mid";
+          }
+
+          const renderX = (val) => val ? `<span class="x-mark">${escapeHtml(val)}</span>` : "";
+
+          html += `
+            <tr class="data-row">
+              <td class="code-ltv">${escapeHtml(row.codigoLtv || "")}</td>
+              <td><strong>${escapeHtml(row.trayecto || "")}</strong></td>
+              <td class="cell-center">${row.via ? `<span class="via-pill">${escapeHtml(row.via)}</span>` : ""}</td>
+              <td class="cell-mono">${escapeHtml(row.kmIni || "")}</td>
+              <td class="cell-mono">${escapeHtml(row.kmFin || "")}</td>
+              <td class="cell-center">${row.velocidad ? `<span class="vel-badge ${velClass}">${escapeHtml(row.velocidad)}</span>` : ""}</td>
+              <td>${escapeHtml(row.motivo || "")}</td>
+              <td class="cell-mono">${escapeHtml(row.estabFecha || "")}</td>
+              <td class="cell-mono">${escapeHtml(row.estabHora || "")}</td>
+              <td class="cell-mono">${escapeHtml(row.finFecha || "")}</td>
+              <td class="cell-mono">${escapeHtml(row.finHora || "")}</td>
+              <td class="cell-mono">${escapeHtml(row.suprFecha || "")}</td>
+              <td class="cell-mono">${escapeHtml(row.suprHora || "")}</td>
+              <td class="cell-center">${escapeHtml(row.horarioLtv || "")}</td>
+              <td class="cell-center">${renderX(row.csv)}</td>
+              <td class="cell-center">${escapeHtml(row.desplazaHacia || "")}</td>
+              <td class="cell-center">${renderX(row.soloVehicCabeza)}</td>
+              <td class="cell-center">${renderX(row.noSenVia)}</td>
+              <td class="cell-center">${renderX(row.noSenSistema)}</td>
+              <td>${escapeHtml(row.observaciones || "")}</td>
+            </tr>
+          `;
+        }
+
+        tbody.innerHTML = html;
+      }
+
+
+      function renderHistorySelect() {
+        const sel = $("historySelect");
+        sel.innerHTML = `<option value="">Historial de Boletines (${historyItems.length})</option>`;
+        historyItems.forEach((item, idx) => {
+          const opt = document.createElement("option");
+          opt.value = String(idx);
+          opt.textContent = `${item.boletin} · ${item.confirmedCount}/${item.numDesks || N()} mesas (${item.archivedAt})`;
+          sel.appendChild(opt);
+        });
+      }
+
+      function updateClock() { $("liveClock").textContent = formatNow(); }
+      setInterval(updateClock, 1000);
+      updateClock();
+
+      // ---------- Acuse de las mesas (cualquier mesa puede pulsar cualquiera) ----------
+      $("desksGrid").addEventListener("click", async (e) => {
+        const confirmBtn = e.target.closest("[data-desk-confirm]");
+        if (confirmBtn && state.active) {
+          const id = confirmBtn.getAttribute("data-desk-confirm");
+          confirmBtn.disabled = true;
+          try {
+            await api("/api/confirm", { method: "POST", body: { desk: id, bulletinId: state.id } });
+            showToast(`Mesa ${id}: acuse de recibo registrado.`);
+          } catch (err) {
+            showToast(err.message, true);
+          }
+          await poll(true);
+          return;
+        }
+
+        const undoBtn = e.target.closest("[data-desk-undo]");
+        if (undoBtn && state.active) {
+          const id = undoBtn.getAttribute("data-desk-undo");
+          undoBtn.disabled = true;
+          try {
+            await api("/api/undo", { method: "POST", body: { desk: id, bulletinId: state.id } });
+            showToast(`Mesa ${id}: confirmación anulada.`);
+          } catch (err) {
+            showToast(err.message, true);
+          }
+          await poll(true);
+        }
+      });
+
+      // ---------- Subida del PDF (solo supervisor) ----------
+      const fileInput = $("pdfFileInput");
+      fileInput.addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) handlePdfFile(file);
+        fileInput.value = "";
+      });
+
+      let dragCounter = 0;
+      window.addEventListener("dragenter", (e) => {
+        e.preventDefault();
+        if (!isSupMode()) return;
+        dragCounter++;
+        document.body.classList.add("drag-active");
+      });
+      window.addEventListener("dragleave", (e) => {
+        e.preventDefault();
+        dragCounter--;
+        if (dragCounter <= 0) { dragCounter = 0; document.body.classList.remove("drag-active"); }
+      });
+      window.addEventListener("dragover", (e) => e.preventDefault());
+      window.addEventListener("drop", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dragCounter = 0;
+        document.body.classList.remove("drag-active");
+        if (!isSupMode()) return;
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) handlePdfFile(file);
+      });
+
+      async function handlePdfFile(file) {
+        if (!isSupMode()) { showToast("Solo el supervisor puede cargar boletines.", true); return; }
+        if (isProcessingPdf) return;
+        if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") {
+          showToast("El archivo debe ser un PDF.", true);
+          return;
+        }
+        if (state.active) {
+          const pend = Object.values(state.desks).filter((d) => !d.confirmed).length;
+          const msg = pend > 0
+            ? `El boletín actual tiene ${pend} mesa(s) sin acusar. Se archivará y se cargará el nuevo. ¿Continuar?`
+            : `Se archivará el boletín actual y se cargará el nuevo. ¿Continuar?`;
+          if (!confirm(msg)) return;
+        }
+
+        isProcessingPdf = true;
+        const statusEl = $("dropStatusText");
+        statusEl.textContent = `⏳ Procesando "${file.name}"...`;
+
+        try {
+          const arrayBuffer = await readFileAsArrayBuffer(file);
+          let parsed = { boletin: file.name.replace(/\.pdf$/i, ""), delegacion: "--", dias: "--", fechaPeticion: "--", rows: [] };
+
+          const missingLibs = getMissingPdfLibraries();
+          if (missingLibs.length > 0) {
+            showToast(`⚠️ Falta ${missingLibs.join(" y ")}: se publica el PDF sin extraer la tabla.`, true);
+          } else {
+            try {
+              const pdfDoc = await pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer.slice(0)) }).promise;
+              parsed = await extractIcecofFromPdfDoc(pdfDoc);
+            } catch (parseErr) {
+              console.warn("Error extrayendo tabla:", parseErr);
+              showToast("No se pudo extraer la tabla automáticamente. Puedes añadir filas con «Editar filas LTV».", true);
+            }
+          }
+
+          const pdfBase64 = bufToBase64(arrayBuffer);
+          if (pdfBase64.length > 5.5e6) throw new Error("El PDF es demasiado grande (máximo ≈ 4 MB).");
+
+          await api("/api/bulletin", { method: "POST", body: { parsed, filename: file.name, pdfBase64 } });
+          await poll(true);
+          statusEl.textContent = `✔ Boletín "${file.name}" publicado. Arrastra o selecciona otro PDF para sustituirlo.`;
+          showToast(`Boletín ${state.boletin} publicado (${state.rows.length} LTVs). Las mesas ya pueden acusar recibo.`);
+        } catch (err) {
+          console.error(err);
+          statusEl.textContent = "Haz clic aquí o arrastra el archivo PDF a cualquier parte de la ventana";
+          showToast("Error: " + (err && err.message ? err.message : "no se pudo publicar el boletín"), true);
+        } finally {
+          isProcessingPdf = false;
+        }
+      }
+
+      // ---------- Visor del PDF original (para todos) ----------
+      async function renderPdfCanvases(pdfDoc) {
+        const container = $("pdfCanvasContainer");
+        container.innerHTML = "";
+        $("pdfViewerSection").classList.add("visible");
+        for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
+          const page = await pdfDoc.getPage(pageNum);
+          const viewport = page.getViewport({ scale: 1.65 });
+          const canvas = document.createElement("canvas");
+          const ctx = canvas.getContext("2d");
+          canvas.width = viewport.width;
+          canvas.height = viewport.height;
+          container.appendChild(canvas);
+          await page.render({ canvasContext: ctx, viewport }).promise;
+        }
+      }
+
+      async function syncPdfViewer() {
+        const section = $("pdfViewerSection");
+        if (!state.active || !state.hasPdf) {
+          section.classList.remove("visible");
+          $("pdfCanvasContainer").innerHTML = "";
+          pdfShownFor = null;
+          return;
+        }
+        if (pdfShownFor === state.id) return;
+        pdfShownFor = state.id;
+        const id = state.id;
+        const url = "/api/pdf?id=" + encodeURIComponent(id);
+        $("pdfFilenameBadge").textContent = state.filename || "boletin.pdf";
+        const dl = $("btnDownloadPdf");
+        dl.href = url;
+        dl.download = state.filename || "boletin_ltv.pdf";
+        section.classList.add("visible");
+        const container = $("pdfCanvasContainer");
+        container.innerHTML = `<div class="empty-state">Cargando PDF…</div>`;
+        try {
+          if (getMissingPdfLibraries().length > 0) throw new Error("sin pdf.js");
+          const res = await fetch(url, { cache: "no-store" });
+          if (!res.ok) throw new Error("PDF no disponible");
+          const buf = await res.arrayBuffer();
+          const pdfDoc = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+          if (pdfShownFor !== id) return;
+          await renderPdfCanvases(pdfDoc);
+        } catch (e) {
+          if (pdfShownFor !== id) return;
+          container.innerHTML = `<iframe src="${url}" style="width:100%; height:680px; border:none; border-radius:6px; background:#fff;"></iframe>`;
+        }
+      }
+
+      // EXTRACTOR ESPACIAL 2D DE LAS 20 COLUMNAS ORIGINALES DE ICECOF
+      async function extractIcecofFromPdfDoc(pdfDoc) {
+        let allItems = [];
+        let pageOffsetY = 0;
+
+        for (let p = 1; p <= pdfDoc.numPages; p++) {
+          const page = await pdfDoc.getPage(p);
+          const viewport = page.getViewport({ scale: 1 });
+          const textContent = await page.getTextContent();
+
+          for (const item of textContent.items) {
+            const str = (item.str || "").trim();
+            if (!str) continue;
+            const m = pdfjsLib.Util.transform(viewport.transform, item.transform);
+            const vx = m[4];
+            const vy = m[5] + pageOffsetY;
+            const h = Math.max(6, Math.min(20, Math.hypot(m[2], m[3]) || item.height || 9));
+            const w = Math.abs(item.width || 0);
+            allItems.push({
+              str,
+              vx,
+              vy,
+              cx: vx + w / 2,
+              w,
+              h,
+              page: p
+            });
+          }
+          pageOffsetY += viewport.height + 40;
+        }
+
+        allItems.sort((a, b) => (Math.abs(a.vy - b.vy) < 3.5 ? a.vx - b.vx : a.vy - b.vy));
+
+        const fullText = allItems.map(i => i.str).join(" ");
+
+        let boletin = "";
+        const mBol = fullText.match(/\b(\d{6,9}\s+[A-ZÁÉÍÓÚÑ]{2,15})\b/);
+        if (mBol) boletin = mBol[1].trim();
+
+        let delegacion = "";
+        const mDel = fullText.match(/Delegaci[oó]n:\s*([A-ZÁÉÍÓÚÑ0-9\-]+)/i);
+        if (mDel) delegacion = mDel[1].trim();
+
+        let dias = "";
+        const mDias = fullText.match(/D[ií]as\s+afectados:\s*([LMXJVSD]+)/i);
+        if (mDias) dias = mDias[1].trim();
+
+        let fechaPeticion = "";
+        const mFec = fullText.match(/Fecha\s+petici[oó]n\.?\-?\s*(\d{2}\/\d{2}\/\d{4}(?:\s+\d{2}[.:]\d{2})?)/i);
+        if (mFec) fechaPeticion = mFec[1].trim();
+
+        const headerBand = allItems.filter(it => it.vy < 260);
+        const findHeader = (regex) => headerBand.find(it => regex.test(it.str));
+
+        const hTray = findHeader(/Trayecto/i);
+        const viaHeaders = headerBand.filter(it => /^V[iíla]a$/i.test(it.str)).sort((a, b) => a.vx - b.vx);
+        const hVia = viaHeaders[0];
+        const hNoSenVia = viaHeaders[1];
+
+        const hKmIni = findHeader(/Km\.?\s*Ini/i);
+        const hKmFin = findHeader(/Km\.?\s*Fin/i);
+        const hVel = findHeader(/Veloc/i);
+
+        const fechaSubs = headerBand.filter(it => /^Fecha$/i.test(it.str)).sort((a, b) => a.vx - b.vx);
+        const horaSubs = headerBand.filter(it => /^Hora$/i.test(it.str)).sort((a, b) => a.vx - b.vx);
+
+        const hHorario = findHeader(/^Horario$/i);
+        const hCsv = findHeader(/^CSV$/i);
+        const hDesplaza = findHeader(/^Desplaza$/i);
+        const hSoloVehic = findHeader(/^S[oó]lo$/i);
+        const hSistema = findHeader(/^Sistema$/i);
+        const hObs = findHeader(/^Observaciones$/i);
+
+        const colTrayLeft = hTray ? hTray.vx - 8 : 110;
+        const colViaLeft = hVia ? hVia.vx - 8 : 260;
+        const colKmIniLeft = (hVia && hKmIni) ? (hVia.cx + hKmIni.cx) / 2 : 292;
+        const colKmFinLeft = (hKmIni && hKmFin) ? (hKmIni.cx + hKmFin.cx) / 2 : 345;
+        const colVelLeft = (hKmFin && hVel) ? (hKmFin.cx + hVel.cx) / 2 : 395;
+        const colMotivoLeft = hVel ? (hVel.vx + hVel.w + 2) : 424;
+
+        const cEstabFecha = fechaSubs[0] ? fechaSubs[0].cx : 550;
+        const cEstabHora = horaSubs[0] ? horaSubs[0].cx : 585;
+        const cFinFecha = fechaSubs[1] ? fechaSubs[1].cx : 615;
+        const cFinHora = horaSubs[1] ? horaSubs[1].cx : 650;
+        const cSuprFecha = fechaSubs[2] ? fechaSubs[2].cx : 680;
+        const cSuprHora = horaSubs[2] ? horaSubs[2].cx : 715;
+
+        const cHorario = hHorario ? hHorario.cx : 745;
+        const cCsv = hCsv ? hCsv.cx : 775;
+        const cDesplaza = hDesplaza ? hDesplaza.cx : 815;
+        const cSoloVehic = hSoloVehic ? hSoloVehic.cx : 855;
+        const cNoSenVia = hNoSenVia ? hNoSenVia.cx : 885;
+        const cNoSenSistema = hSistema ? hSistema.cx : 915;
+        const colObsLeft = hObs ? hObs.vx - 12 : 945;
+
+        const colEstabFechaLeft = fechaSubs[0] ? (fechaSubs[0].cx - 24) : 532;
+
+        const rightColSlots = [
+          { key: "estabFecha", cx: cEstabFecha },
+          { key: "estabHora", cx: cEstabHora },
+          { key: "finFecha", cx: cFinFecha },
+          { key: "finHora", cx: cFinHora },
+          { key: "suprFecha", cx: cSuprFecha },
+          { key: "suprHora", cx: cSuprHora },
+          { key: "horarioLtv", cx: cHorario },
+          { key: "csv", cx: cCsv },
+          { key: "desplazaHacia", cx: cDesplaza },
+          { key: "soloVehicCabeza", cx: cSoloVehic },
+          { key: "noSenVia", cx: cNoSenVia },
+          { key: "noSenSistema", cx: cNoSenSistema }
+        ];
+
+        const lineBanners = [];
+        const lineItems = allItems.filter(it => /^L[IÍ]NEA\s+\d+/i.test(it.str));
+        for (const li of lineItems) {
+          const sameLine = allItems
+            .filter(it => Math.abs(it.vy - li.vy) < 5 && it.vx >= li.vx)
+            .sort((a, b) => a.vx - b.vx);
+          const fullLineText = sameLine.map(s => s.str).join(" ");
+          const m = fullLineText.match(/^(L[IÍ]NEA\s+\d+)\s*(.*)$/i);
+          lineBanners.push({
+            vy: li.vy,
+            h: li.h,
+            codigo: m ? m[1].toUpperCase() : li.str,
+            nombre: m ? m[2].trim() : ""
+          });
+        }
+
+        const anchors = allItems
+          .filter(it => /^\(\d{6,10}\)$/.test(it.str))
+          .sort((a, b) => a.vy - b.vy);
+
+        const footers = allItems.filter(it => /^(Observaciones|P[aá]gina\s+\d+)/i.test(it.str));
+
+        const rows = anchors.map((anchor, idx) => {
+          const rowTopY = anchor.vy - anchor.h * 0.72;
+
+          const nextCandidates = [];
+          if (anchors[idx + 1]) {
+            nextCandidates.push(anchors[idx + 1].vy - anchors[idx + 1].h * 0.72);
+          }
+          for (const b of lineBanners) {
+            if (b.vy > anchor.vy + 4) nextCandidates.push(b.vy - b.h * 0.75);
+          }
+          for (const f of footers) {
+            if (f.vy > anchor.vy + 4) nextCandidates.push(f.vy - f.h * 0.75);
+          }
+          const rowBottomY = nextCandidates.length ? Math.min(...nextCandidates) : anchor.vy + 45;
+
+          let currentBanner = { codigo: "—", nombre: "" };
+          for (const b of lineBanners) {
+            if (b.vy < anchor.vy) currentBanner = b;
+          }
+
+          const cellItems = allItems
+            .filter(it => it.vy >= rowTopY && it.vy < rowBottomY)
+            .sort((a, b) => (Math.abs(a.vy - b.vy) < 3.5 ? a.vx - b.vx : a.vy - b.vy));
+
+          const buckets = {
+            trayecto: [],
+            via: [],
+            kmIni: [],
+            kmFin: [],
+            vel: [],
+            motivo: [],
+            estabFecha: [],
+            estabHora: [],
+            finFecha: [],
+            finHora: [],
+            suprFecha: [],
+            suprHora: [],
+            horarioLtv: [],
+            csv: [],
+            desplazaHacia: [],
+            soloVehicCabeza: [],
+            noSenVia: [],
+            noSenSistema: [],
+            observaciones: []
+          };
+
+          for (const it of cellItems) {
+            if (it === anchor) continue;
+            const x = it.vx;
+            const cx = it.cx;
+            if (x < colTrayLeft) continue;
+
+            if (x < colViaLeft) {
+              buckets.trayecto.push(it);
+            } else if (cx < colKmIniLeft) {
+              buckets.via.push(it);
+            } else if (cx < colKmFinLeft) {
+              buckets.kmIni.push(it);
+            } else if (cx < colVelLeft) {
+              buckets.kmFin.push(it);
+            } else if (x < colMotivoLeft && /^\d+$/.test(it.str)) {
+              buckets.vel.push(it);
+            } else if (x < colEstabFechaLeft && !/^\d{2}\/\d{2}\/\d{4}$/.test(it.str)) {
+              buckets.motivo.push(it);
+            } else if (x >= colObsLeft) {
+              buckets.observaciones.push(it);
+            } else {
+              let bestSlot = rightColSlots[0].key;
+              let bestDist = Infinity;
+              for (const slot of rightColSlots) {
+                const dist = Math.abs(cx - slot.cx);
+                if (dist < bestDist) {
+                  bestDist = dist;
+                  bestSlot = slot.key;
+                }
+              }
+              buckets[bestSlot].push(it);
+            }
+          }
+
+          const joinVerticalText = (arr) => {
+            arr.sort((a, b) => (Math.abs(a.vy - b.vy) < 3.5 ? a.vx - b.vx : a.vy - b.vy));
+            let res = "";
+            for (const item of arr) {
+              if (!res) res = item.str;
+              else if (res.endsWith("-")) res += item.str;
+              else res += " " + item.str;
+            }
+            return res.replace(/\s+/g, " ").trim();
+          };
+
+          let viaRaw = joinVerticalText(buckets.via);
+          if (/^(11|Il|lI|ll)$/i.test(viaRaw)) viaRaw = "II";
+          if (/^(1|l|I)$/i.test(viaRaw)) viaRaw = "I";
+
+          return {
+            lineaCodigo: currentBanner.codigo,
+            lineaNombre: currentBanner.nombre,
+            codigoLtv: anchor.str,
+            trayecto: joinVerticalText(buckets.trayecto),
+            via: viaRaw,
+            kmIni: joinVerticalText(buckets.kmIni),
+            kmFin: joinVerticalText(buckets.kmFin),
+            velocidad: joinVerticalText(buckets.vel).replace(/\D/g, ""),
+            motivo: joinVerticalText(buckets.motivo),
+            estabFecha: joinVerticalText(buckets.estabFecha),
+            estabHora: joinVerticalText(buckets.estabHora),
+            finFecha: joinVerticalText(buckets.finFecha),
+            finHora: joinVerticalText(buckets.finHora),
+            suprFecha: joinVerticalText(buckets.suprFecha),
+            suprHora: joinVerticalText(buckets.suprHora),
+            horarioLtv: joinVerticalText(buckets.horarioLtv),
+            csv: joinVerticalText(buckets.csv).toUpperCase(),
+            desplazaHacia: joinVerticalText(buckets.desplazaHacia),
+            soloVehicCabeza: joinVerticalText(buckets.soloVehicCabeza).toUpperCase(),
+            noSenVia: joinVerticalText(buckets.noSenVia).toUpperCase(),
+            noSenSistema: joinVerticalText(buckets.noSenSistema).toUpperCase(),
+            observaciones: joinVerticalText(buckets.observaciones)
+          };
+        });
+
+        return { boletin, delegacion, dias, fechaPeticion, rows };
+      }
+
+
+      // ---------- Edición (solo supervisor) ----------
+      $("btnEditHeader").addEventListener("click", () => {
+        $("inpBoletin").value = state.boletin || "";
+        $("inpDelegacion").value = state.delegacion || "";
+        $("inpDias").value = state.dias || "";
+        $("inpFechaPeticion").value = state.fechaPeticion || "";
+        $("inpUrgentNote").value = state.urgentNote || "";
+        $("editHeaderModal").classList.add("open");
+      });
+
+      const closeHeaderModal = () => $("editHeaderModal").classList.remove("open");
+      $("btnCloseHeaderModal").addEventListener("click", closeHeaderModal);
+      $("btnCancelHeaderModal").addEventListener("click", closeHeaderModal);
+
+      $("btnSaveHeaderModal").addEventListener("click", async () => {
+        try {
+          await api("/api/edit", {
+            method: "POST",
+            body: {
+              boletin: $("inpBoletin").value.trim() || "--",
+              delegacion: $("inpDelegacion").value.trim() || "--",
+              dias: $("inpDias").value.trim() || "--",
+              fechaPeticion: $("inpFechaPeticion").value.trim() || "--",
+              urgentNote: $("inpUrgentNote").value.trim()
+            }
+          });
+          closeHeaderModal();
+          await poll(true);
+          showToast("Cabecera actualizada (acuses conservados).");
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+
+      // MODAL EDITAR FILAS LTV
+      document.getElementById("btnEditRows").addEventListener("click", () => {
+        tempEditRows = JSON.parse(JSON.stringify(state.rows));
+        renderEditRowsModal();
+        document.getElementById("editRowsModal").classList.add("open");
+      });
+
+      function renderEditRowsModal() {
+        const container = document.getElementById("editRowsContainer");
+        if (!tempEditRows.length) {
+          container.innerHTML = `<div class="empty-state">No hay filas. Pulsa "+ Añadir fila LTV" para crear una.</div>`;
+          return;
+        }
+        container.innerHTML = tempEditRows.map((r, idx) => `
+          <div class="edit-row-card">
+            <div><label>Línea (ej: LÍNEA 400)</label><input data-idx="${idx}" data-key="lineaCodigo" value="${escapeHtml(r.lineaCodigo)}" /></div>
+            <div><label>Nombre Línea</label><input data-idx="${idx}" data-key="lineaNombre" value="${escapeHtml(r.lineaNombre)}" /></div>
+            <div><label>(CÓDIGO LTV)</label><input data-idx="${idx}" data-key="codigoLtv" value="${escapeHtml(r.codigoLtv)}" /></div>
+            <div><label>Trayecto / Estación</label><input data-idx="${idx}" data-key="trayecto" value="${escapeHtml(r.trayecto)}" /></div>
+            <div><label>Vía</label><input data-idx="${idx}" data-key="via" value="${escapeHtml(r.via)}" /></div>
+            <div><label>Km.Ini</label><input data-idx="${idx}" data-key="kmIni" value="${escapeHtml(r.kmIni)}" /></div>
+            <div><label>Km.Fin</label><input data-idx="${idx}" data-key="kmFin" value="${escapeHtml(r.kmFin)}" /></div>
+            <div><label>Veloc.</label><input data-idx="${idx}" data-key="velocidad" value="${escapeHtml(r.velocidad)}" /></div>
+            <div><label>Motivo</label><input data-idx="${idx}" data-key="motivo" value="${escapeHtml(r.motivo)}" /></div>
+            <div><label>Estab. Fecha</label><input data-idx="${idx}" data-key="estabFecha" value="${escapeHtml(r.estabFecha)}" /></div>
+            <div><label>Estab. Hora</label><input data-idx="${idx}" data-key="estabHora" value="${escapeHtml(r.estabHora)}" /></div>
+            <div><label>Fin. Prev. Fecha</label><input data-idx="${idx}" data-key="finFecha" value="${escapeHtml(r.finFecha)}" /></div>
+            <div><label>Fin. Prev. Hora</label><input data-idx="${idx}" data-key="finHora" value="${escapeHtml(r.finHora)}" /></div>
+            <div><label>Supresión Fecha</label><input data-idx="${idx}" data-key="suprFecha" value="${escapeHtml(r.suprFecha)}" /></div>
+            <div><label>Supresión Hora</label><input data-idx="${idx}" data-key="suprHora" value="${escapeHtml(r.suprHora)}" /></div>
+            <div><label>Horario LTV</label><input data-idx="${idx}" data-key="horarioLtv" value="${escapeHtml(r.horarioLtv)}" /></div>
+            <div><label>CSV</label><input data-idx="${idx}" data-key="csv" value="${escapeHtml(r.csv)}" /></div>
+            <div><label>Desplaza hacia</label><input data-idx="${idx}" data-key="desplazaHacia" value="${escapeHtml(r.desplazaHacia)}" /></div>
+            <div><label>Sólo vehic. cabeza</label><input data-idx="${idx}" data-key="soloVehicCabeza" value="${escapeHtml(r.soloVehicCabeza)}" /></div>
+            <div><label>No señ. Vía</label><input data-idx="${idx}" data-key="noSenVia" value="${escapeHtml(r.noSenVia)}" /></div>
+            <div><label>No señ. Sistema</label><input data-idx="${idx}" data-key="noSenSistema" value="${escapeHtml(r.noSenSistema)}" /></div>
+            <div style="grid-column: span 2;"><label>Observaciones</label><input data-idx="${idx}" data-key="observaciones" value="${escapeHtml(r.observaciones)}" /></div>
+            <div style="display:flex; align-items:flex-end;">
+              <button type="button" class="btn-danger" style="width:100%;" data-del-row="${idx}">Eliminar fila</button>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      document.getElementById("editRowsContainer").addEventListener("input", (e) => {
+        const inp = e.target.closest("[data-idx]");
+        if (!inp) return;
+        const idx = Number(inp.getAttribute("data-idx"));
+        const key = inp.getAttribute("data-key");
+        tempEditRows[idx][key] = inp.value;
+      });
+
+      document.getElementById("editRowsContainer").addEventListener("click", (e) => {
+        const delBtn = e.target.closest("[data-del-row]");
+        if (!delBtn) return;
+        const idx = Number(delBtn.getAttribute("data-del-row"));
+        tempEditRows.splice(idx, 1);
+        renderEditRowsModal();
+      });
+
+      document.getElementById("btnAddRowModal").addEventListener("click", () => {
+        tempEditRows.push({
+          lineaCodigo: "LÍNEA ",
+          lineaNombre: "",
+          codigoLtv: "(000000000)",
+          trayecto: "",
+          via: "U",
+          kmIni: "",
+          kmFin: "",
+          velocidad: "60",
+          motivo: "",
+          estabFecha: "",
+          estabHora: "",
+          finFecha: "",
+          finHora: "",
+          suprFecha: "",
+          suprHora: "",
+          horarioLtv: "",
+          csv: "",
+          desplazaHacia: "",
+          soloVehicCabeza: "",
+          noSenVia: "",
+          noSenSistema: "",
+          observaciones: ""
+        });
+        renderEditRowsModal();
+      });
+
+      const closeRowsModal = () => document.getElementById("editRowsModal").classList.remove("open");
+      document.getElementById("btnCloseRowsModal").addEventListener("click", closeRowsModal);
+      document.getElementById("btnCancelRowsModal").addEventListener("click", closeRowsModal);
+
+
+      $("btnSaveRowsModal").addEventListener("click", async () => {
+        try {
+          await api("/api/edit", { method: "POST", body: { rows: tempEditRows } });
+          closeRowsModal();
+          await poll(true);
+          showToast("Tabla de LTVs actualizada (acuses conservados).");
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+
+      // ---------- Acta ----------
+      $("btnCopyActa").addEventListener("click", async () => {
+        if (!state.active) return;
+        const lines = [
+          `ACTA DE ACUSE DE RECIBO — LTVs NO PUBLICADAS (ICECOF)`,
+          `Boletín: ${state.boletin} | Delegación: ${state.delegacion} | Días: ${state.dias} | Petición: ${state.fechaPeticion}`,
+          `Publicado: ${state.uploadedAt || "--"} | Generado: ${formatNow()}`,
+          `------------------------------------------------------------`
+        ];
+        for (let i = 1; i <= N(); i++) {
+          const d = state.desks[i];
+          if (d && d.confirmed) lines.push(`Mesa ${i}: ENTERADO · ${d.timestamp}`);
+          else lines.push(`Mesa ${i}: PENDIENTE DE CONFIRMACIÓN`);
+        }
+        const text = lines.join("\n");
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+          } else {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            ta.remove();
+          }
+          showToast("Acta de acuses copiada al portapapeles.");
+        } catch (e) {
+          showToast("No se pudo copiar al portapapeles.", true);
+        }
+      });
+
+      // ---------- Historial y vaciar ----------
+      $("historySelect").addEventListener("change", async (e) => {
+        const val = e.target.value;
+        e.target.value = "";
+        if (val === "") return;
+        const item = historyItems[Number(val)];
+        if (!item) return;
+        if (!confirm(`Se volverá a activar el boletín «${item.boletin}» (con sus acuses) y se archivará el actual. ¿Continuar?`)) return;
+        try {
+          await api("/api/restore", { method: "POST", body: { id: item.id } });
+          await poll(true);
+          showToast(`Boletín archivado ${item.boletin} restaurado.`);
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+
+      $("btnClearPanel").addEventListener("click", async () => {
+        if (!confirm("Se archivará el boletín actual y el panel quedará vacío para todas las mesas. ¿Continuar?")) return;
+        try {
+          await api("/api/clear", { method: "POST", body: {} });
+          await poll(true);
+          $("dropStatusText").textContent = "Haz clic aquí o arrastra el archivo PDF a cualquier parte de la ventana";
+          showToast("Boletín archivado y panel vaciado.");
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+
+      // ---------- Arranque ----------
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+      window.addEventListener("focus", () => poll());
+      setInterval(() => poll(), POLL_MS);
+
+      applyRole();
+      poll(true).then(() => { if (SUP_PAGE && !token) openWho(); });
+    })();
+  </script>
+</body>
+</html>
