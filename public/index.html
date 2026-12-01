@@ -519,6 +519,42 @@
       background: rgba(56, 189, 248, 0.05);
     }
 
+    table.icecof-table tr.data-row.row-highlighted td {
+      background: rgba(245, 158, 11, 0.16);
+      border-top-color: rgba(245, 158, 11, 0.55);
+      border-bottom-color: rgba(245, 158, 11, 0.55);
+    }
+
+    table.icecof-table tr.data-row.row-highlighted td:first-child {
+      box-shadow: inset 4px 0 0 var(--warn-amber);
+    }
+
+    table.icecof-table tr.data-row.row-highlighted:hover td {
+      background: rgba(245, 158, 11, 0.22);
+    }
+
+    .btn-pin-row {
+      padding: 3px 7px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      line-height: 1;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+    }
+
+    .btn-pin-row:hover {
+      border-color: var(--warn-amber);
+      color: #fbbf24;
+      background: rgba(245, 158, 11, 0.12);
+    }
+
+    .btn-pin-row.active {
+      background: var(--warn-amber-bg);
+      border-color: var(--warn-amber);
+      color: #fbbf24;
+    }
+
     .cell-center { text-align: center; }
     .cell-mono { font-family: var(--font-mono); white-space: nowrap; text-align: center; }
     .code-ltv { font-family: var(--font-mono); color: var(--accent-blue); font-weight: 700; text-align: center; white-space: nowrap; }
@@ -856,13 +892,18 @@
         <div class="section-title">
           LTVs No Publicadas de Red Convencional
           <span class="flag-chip" id="ltvCountBadge">0 LTVs</span>
+          <span class="flag-chip" id="hiCountBadge" style="display:none; color:#fbbf24; border-color:rgba(245,158,11,0.45); background:rgba(245,158,11,0.12);">0 marcadas en mesa</span>
         </div>
-        <button type="button" class="sup-only" id="btnEditRows" disabled>Editar filas LTV</button>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button type="button" id="btnClearHighlights" style="display:none;">Limpiar marcas</button>
+          <button type="button" class="sup-only" id="btnEditRows" disabled>Editar filas LTV</button>
+        </div>
       </div>
       <div class="table-wrap">
         <table class="icecof-table">
           <thead>
             <tr>
+              <th rowspan="2" title="Resaltar en esta mesa">★</th>
               <th rowspan="2">(CÓDIGO LTV)</th>
               <th rowspan="2">Trayecto / Estación</th>
               <th rowspan="2">Vía</th>
@@ -893,7 +934,7 @@
           </thead>
           <tbody id="ltvTableBody">
             <tr>
-              <td colspan="20" class="empty-state">
+              <td colspan="21" class="empty-state">
                 Sin boletín activo. Arrastra o selecciona un PDF de ICECOF para extraer las limitaciones y habilitar las mesas.
               </td>
             </tr>
@@ -964,6 +1005,7 @@
       "use strict";
       const SUP_PAGE = "mesa" === "sup";
       const TOKEN_KEY = "crc_token_v8";
+      const HI_PREFIX = "crc_hi_v1_";
       const BASE_TITLE = document.title;
       const POLL_MS = 4000;
       const $ = (id) => document.getElementById(id);
@@ -976,6 +1018,27 @@
       const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
       const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
       const lsDel = (k) => { try { localStorage.removeItem(k); } catch (e) {} };
+
+      function rowKey(row, idx) {
+        return `${idx}|${row.codigoLtv || ""}|${row.via || ""}|${row.kmIni || ""}`;
+      }
+
+      function getHighlightedSet(bulletinId) {
+        if (!bulletinId) return new Set();
+        try {
+          const arr = JSON.parse(lsGet(HI_PREFIX + bulletinId) || "[]");
+          return new Set(Array.isArray(arr) ? arr : []);
+        } catch (e) {
+          return new Set();
+        }
+      }
+
+      function saveHighlightedSet(bulletinId, set) {
+        if (!bulletinId) return;
+        const arr = Array.from(set);
+        if (arr.length === 0) lsDel(HI_PREFIX + bulletinId);
+        else lsSet(HI_PREFIX + bulletinId, JSON.stringify(arr));
+      }
 
       function escapeHtml(str) {
         return String(str == null ? "" : str)
@@ -1279,22 +1342,31 @@
       function renderTable() {
         const tbody = document.getElementById("ltvTableBody");
         const countBadge = document.getElementById("ltvCountBadge");
+        const hiBadge = document.getElementById("hiCountBadge");
+        const btnClearHi = document.getElementById("btnClearHighlights");
         countBadge.textContent = `${state.rows.length} LTV${state.rows.length === 1 ? "" : "s"}`;
 
         if (!state.active) {
+          hiBadge.style.display = "none";
+          btnClearHi.style.display = "none";
           tbody.innerHTML = `
             <tr>
-              <td colspan="20" class="empty-state">
+              <td colspan="21" class="empty-state">
                 Sin boletín activo. Arrastra o selecciona un PDF de ICECOF para extraer las limitaciones y habilitar las mesas.
               </td>
             </tr>`;
           return;
         }
 
+        const hiSet = getHighlightedSet(state.id);
+        let activeHiCount = 0;
+
         if (state.rows.length === 0) {
+          hiBadge.style.display = "none";
+          btnClearHi.style.display = "none";
           tbody.innerHTML = `
             <tr>
-              <td colspan="20" class="empty-state">
+              <td colspan="21" class="empty-state">
                 Boletín cargado en el visor superior. Si no se extrajeron filas automáticamente, puedes añadirlas con <strong>"Editar filas LTV"</strong>.
               </td>
             </tr>`;
@@ -1304,13 +1376,14 @@
         let html = "";
         let lastLineaHeader = null;
 
-        for (const row of state.rows) {
+        for (let idx = 0; idx < state.rows.length; idx++) {
+          const row = state.rows[idx];
           const lineaFull = [row.lineaCodigo, row.lineaNombre].filter(Boolean).join(" ").trim();
           if (lineaFull && lineaFull !== lastLineaHeader) {
             lastLineaHeader = lineaFull;
             html += `
               <tr class="linea-group-row">
-                <td colspan="20">${escapeHtml(lineaFull)}</td>
+                <td colspan="21">${escapeHtml(lineaFull)}</td>
               </tr>`;
           }
 
@@ -1322,9 +1395,15 @@
           }
 
           const renderX = (val) => val ? `<span class="x-mark">${escapeHtml(val)}</span>` : "";
+          const key = rowKey(row, idx);
+          const isHi = hiSet.has(key);
+          if (isHi) activeHiCount++;
 
           html += `
-            <tr class="data-row">
+            <tr class="data-row${isHi ? " row-highlighted" : ""}">
+              <td class="cell-center">
+                <button type="button" class="btn-pin-row${isHi ? " active" : ""}" data-hi-key="${escapeHtml(key)}" title="${isHi ? "Quitar resaltado en esta mesa" : "Resaltar limitación en esta mesa"}">${isHi ? "★" : "☆"}</button>
+              </td>
               <td class="code-ltv">${escapeHtml(row.codigoLtv || "")}</td>
               <td><strong>${escapeHtml(row.trayecto || "")}</strong></td>
               <td class="cell-center">${row.via ? `<span class="via-pill">${escapeHtml(row.via)}</span>` : ""}</td>
@@ -1349,8 +1428,35 @@
           `;
         }
 
+        if (activeHiCount > 0) {
+          hiBadge.textContent = `${activeHiCount} ${activeHiCount === 1 ? "marcada" : "marcadas"} en mesa`;
+          hiBadge.style.display = "inline-block";
+          btnClearHi.style.display = "inline-block";
+        } else {
+          hiBadge.style.display = "none";
+          btnClearHi.style.display = "none";
+        }
+
         tbody.innerHTML = html;
       }
+
+      document.getElementById("ltvTableBody").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-hi-key]");
+        if (!btn || !state.active) return;
+        const key = btn.getAttribute("data-hi-key");
+        const set = getHighlightedSet(state.id);
+        if (set.has(key)) set.delete(key);
+        else set.add(key);
+        saveHighlightedSet(state.id, set);
+        renderTable();
+      });
+
+      document.getElementById("btnClearHighlights").addEventListener("click", () => {
+        if (!state.active) return;
+        saveHighlightedSet(state.id, new Set());
+        renderTable();
+        showToast("Marcas de resaltado limpiadas en esta mesa.");
+      });
 
       function renderHistorySelect() {
         const sel = $("historySelect");
