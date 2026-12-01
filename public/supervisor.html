@@ -869,6 +869,19 @@
       <div id="logBody"></div>
     </section>
 
+    <section class="card-box pdf-viewer-section" id="pdfViewerSection">
+      <div class="section-header">
+        <div class="section-title">
+          Documento Original PDF
+          <span class="flag-chip" id="pdfFilenameBadge">boletin.pdf</span>
+        </div>
+        <a id="btnDownloadPdf" href="#" target="_blank" download="boletin_ltv.pdf" style="color: var(--accent-blue); font-size: 0.84rem; font-weight: 700; text-decoration: none;">
+          ⬇️ Descargar / Abrir PDF original
+        </a>
+      </div>
+      <div class="pdf-canvas-list" id="pdfCanvasContainer"></div>
+    </section>
+
     <section class="card-box">
       <div class="section-header">
         <div class="section-title">
@@ -918,19 +931,6 @@
           </tbody>
         </table>
       </div>
-    </section>
-
-    <section class="card-box pdf-viewer-section" id="pdfViewerSection">
-      <div class="section-header">
-        <div class="section-title">
-          Documento Original PDF
-          <span class="flag-chip" id="pdfFilenameBadge">boletin.pdf</span>
-        </div>
-        <a id="btnDownloadPdf" href="#" target="_blank" download="boletin_ltv.pdf" style="color: var(--accent-blue); font-size: 0.84rem; font-weight: 700; text-decoration: none;">
-          ⬇️ Descargar / Abrir PDF original
-        </a>
-      </div>
-      <div class="pdf-canvas-list" id="pdfCanvasContainer"></div>
     </section>
   </div>
 
@@ -1397,7 +1397,7 @@
           tbody.innerHTML = `
             <tr>
               <td colspan="20" class="empty-state">
-                Boletín cargado en el visor inferior. Si no se extrajeron filas automáticamente, puedes añadirlas con <strong>"Editar filas LTV"</strong>.
+                Boletín cargado en el visor superior. Si no se extrajeron filas automáticamente, puedes añadirlas con <strong>"Editar filas LTV"</strong>.
               </td>
             </tr>`;
           return;
@@ -1453,7 +1453,6 @@
 
         tbody.innerHTML = html;
       }
-
 
       function renderHistorySelect() {
         const sel = $("historySelect");
@@ -1718,7 +1717,7 @@
         const cFinFecha = fechaSubs[1] ? fechaSubs[1].cx : 615;
         const cFinHora = horaSubs[1] ? horaSubs[1].cx : 650;
         const cSuprFecha = fechaSubs[2] ? fechaSubs[2].cx : 680;
-        const cSuprHora = horaSubs[2] ? horaSubs[2].cx : 715;
+        const cSuprHora = fechaSubs[2] ? fechaSubs[2].cx : 715;
 
         const cHorario = hHorario ? hHorario.cx : 745;
         const cCsv = hCsv ? hCsv.cx : 775;
@@ -1891,7 +1890,6 @@
         return { boletin, delegacion, dias, fechaPeticion, rows };
       }
 
-
       // ---------- Edición (solo supervisor) ----------
       $("btnEditHeader").addEventListener("click", () => {
         $("inpBoletin").value = state.boletin || "";
@@ -2017,7 +2015,6 @@
       const closeRowsModal = () => document.getElementById("editRowsModal").classList.remove("open");
       document.getElementById("btnCloseRowsModal").addEventListener("click", closeRowsModal);
       document.getElementById("btnCancelRowsModal").addEventListener("click", closeRowsModal);
-
 
       $("btnSaveRowsModal").addEventListener("click", async () => {
         try {
