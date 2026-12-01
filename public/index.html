@@ -1061,18 +1061,30 @@
         setTimeout(() => el.remove(), 5500);
       }
 
-      function beep() {
-        try {
-          const C = window.AudioContext || window.webkitAudioContext;
-          const ctx = new C();
-          const o = ctx.createOscillator();
-          const g = ctx.createGain();
-          o.connect(g); g.connect(ctx.destination);
-          o.frequency.value = 880; g.gain.value = 0.08;
-          o.start();
-          setTimeout(() => { o.stop(); ctx.close(); }, 400);
-        } catch (e) {}
-      }
+ async function beep() {
+  try {
+    const C = window.AudioContext || window.webkitAudioContext;
+    const ctx = new C();
+    if (ctx.state === "suspended") await ctx.resume();
+
+    const playTone = (freq, startOffset, duration) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.connect(g);
+      g.connect(ctx.destination);
+      o.type = "sine";
+      o.frequency.value = freq;
+      g.gain.value = 0.2;
+      const t0 = ctx.currentTime + startOffset;
+      o.start(t0);
+      o.stop(t0 + duration);
+    };
+
+    playTone(880, 0, 0.18);
+    playTone(1046, 0.22, 0.22);
+    setTimeout(() => { ctx.close().catch(() => {}); }, 800);
+  } catch (e) {}
+}
 
       function readFileAsArrayBuffer(file) {
         if (typeof file.arrayBuffer === "function") return file.arrayBuffer();
