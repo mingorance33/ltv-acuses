@@ -750,31 +750,10 @@
     }
     .role-hint.visible { display: block; }
 
-    .log-head { font-size: 0.82rem; color: var(--text-muted); margin-bottom: 8px; }
-    .log-row {
-      display: grid; grid-template-columns: 28px 90px 1fr 150px 110px; gap: 10px; align-items: center;
-      padding: 7px 10px; border-bottom: 1px solid var(--border); font-size: 0.85rem;
-    }
-    .log-n { color: var(--text-dim); font-family: var(--font-mono); }
-    .log-desk { font-weight: 800; color: #fff; }
-    .log-by { color: #d1fae5; font-weight: 600; }
-    .log-time { font-family: var(--font-mono); color: #34d399; font-size: 0.8rem; }
-    .log-delay { font-family: var(--font-mono); color: var(--text-muted); font-size: 0.78rem; text-align: right; }
-    .log-pending { margin-top: 10px; color: #fbbf24; font-size: 0.86rem; }
-    .log-done { margin-top: 10px; color: #34d399; font-weight: 700; font-size: 0.86rem; }
-    @media (max-width: 720px) {
-      .log-row { grid-template-columns: 24px 70px 1fr; }
-      .log-time, .log-delay { grid-column: 2 / 4; text-align: left; }
-    }
-
     .who-section { border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; }
     .who-title { font-weight: 800; font-size: 0.9rem; color: var(--accent-blue); }
     .who-error { color: #fca5a5; font-size: 0.84rem; min-height: 1.2em; font-weight: 600; }
     .form-field select { width: 100%; padding: 9px 10px; }
-    /* v9: sin nombres */
-    .log-row { grid-template-columns: 28px 90px 150px 110px; }
-    @media (max-width: 720px) { .log-row { grid-template-columns: 24px 70px 1fr; } }
-
   </style>
 </head>
 <body>
@@ -859,11 +838,17 @@
       <div class="desks-grid" id="desksGrid"></div>
     </section>
 
-    <section class="card-box" id="logSection">
+    <section class="card-box pdf-viewer-section" id="pdfViewerSection">
       <div class="section-header">
-        <div class="section-title">Registro de acuses (orden de llegada)</div>
+        <div class="section-title">
+          Documento Original PDF
+          <span class="flag-chip" id="pdfFilenameBadge">boletin.pdf</span>
+        </div>
+        <a id="btnDownloadPdf" href="#" target="_blank" download="boletin_ltv.pdf" style="color: var(--accent-blue); font-size: 0.84rem; font-weight: 700; text-decoration: none;">
+          ⬇️ Descargar / Abrir PDF original
+        </a>
       </div>
-      <div id="logBody"></div>
+      <div class="pdf-canvas-list" id="pdfCanvasContainer"></div>
     </section>
 
     <section class="card-box">
@@ -915,19 +900,6 @@
           </tbody>
         </table>
       </div>
-    </section>
-
-    <section class="card-box pdf-viewer-section" id="pdfViewerSection">
-      <div class="section-header">
-        <div class="section-title">
-          Documento Original PDF
-          <span class="flag-chip" id="pdfFilenameBadge">boletin.pdf</span>
-        </div>
-        <a id="btnDownloadPdf" href="#" target="_blank" download="boletin_ltv.pdf" style="color: var(--accent-blue); font-size: 0.84rem; font-weight: 700; text-decoration: none;">
-          ⬇️ Descargar / Abrir PDF original
-        </a>
-      </div>
-      <div class="pdf-canvas-list" id="pdfCanvasContainer"></div>
     </section>
   </div>
 
@@ -1015,20 +987,6 @@
         const d = new Date();
         const pad = (n) => String(n).padStart(2, "0");
         return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-      }
-
-      function parseStamp(s) {
-        const m = String(s || "").match(/^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2}):(\d{2})$/);
-        return m ? Date.UTC(+m[3], +m[2] - 1, +m[1], +m[4], +m[5], +m[6]) : null;
-      }
-
-      function formatDelay(ms) {
-        if (ms == null || ms < 0) return "";
-        const s = Math.round(ms / 1000);
-        if (s < 60) return `+${s} s`;
-        const m = Math.floor(s / 60);
-        if (m < 60) return `+${m} min ${String(s % 60).padStart(2, "0")} s`;
-        return `+${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min`;
       }
 
       function showToast(msg, isError = false) {
@@ -1273,7 +1231,6 @@
         }
 
         renderDesks();
-        renderLog();
         renderTable();
         renderHistorySelect();
         updateTitle();
@@ -1319,42 +1276,6 @@
         }
       }
 
-      function renderLog() {
-        const el = $("logBody");
-        if (!state.active) {
-          el.innerHTML = `<div class="empty-state">Sin boletín activo.</div>`;
-          return;
-        }
-        const t0 = parseStamp(state.uploadedAt);
-        const acks = [];
-        const pendingList = [];
-        for (let i = 1; i <= N(); i++) {
-          const d = state.desks[i];
-          if (d && d.confirmed) acks.push(Object.assign({ desk: i }, d));
-          else pendingList.push(`Mesa ${i}`);
-        }
-        acks.sort((a, b) => (a.ts || 0) - (b.ts || 0));
-
-        let html = `<div class="log-head">Boletín publicado: <strong>${escapeHtml(state.uploadedAt || "--")}</strong></div>`;
-        if (acks.length) {
-          html += acks.map((a, idx) => {
-            const t = parseStamp(a.timestamp);
-            return `<div class="log-row">
-              <span class="log-n">${idx + 1}</span>
-              <span class="log-desk">Mesa ${a.desk}</span>
-              <span class="log-time">${escapeHtml(a.timestamp)}</span>
-              <span class="log-delay">${t0 != null && t != null ? formatDelay(t - t0) : ""}</span>
-            </div>`;
-          }).join("");
-        } else {
-          html += `<div class="empty-state">Todavía no ha acusado recibo ninguna mesa.</div>`;
-        }
-        html += pendingList.length
-          ? `<div class="log-pending">Faltan por acusar: <strong>${pendingList.join(", ")}</strong></div>`
-          : `<div class="log-done">✔ Todas las mesas han acusado recibo.</div>`;
-        el.innerHTML = html;
-      }
-
       function renderTable() {
         const tbody = document.getElementById("ltvTableBody");
         const countBadge = document.getElementById("ltvCountBadge");
@@ -1374,7 +1295,7 @@
           tbody.innerHTML = `
             <tr>
               <td colspan="20" class="empty-state">
-                Boletín cargado en el visor inferior. Si no se extrajeron filas automáticamente, puedes añadirlas con <strong>"Editar filas LTV"</strong>.
+                Boletín cargado en el visor superior. Si no se extrajeron filas automáticamente, puedes añadirlas con <strong>"Editar filas LTV"</strong>.
               </td>
             </tr>`;
           return;
@@ -1430,7 +1351,6 @@
 
         tbody.innerHTML = html;
       }
-
 
       function renderHistorySelect() {
         const sel = $("historySelect");
@@ -1695,7 +1615,7 @@
         const cFinFecha = fechaSubs[1] ? fechaSubs[1].cx : 615;
         const cFinHora = horaSubs[1] ? horaSubs[1].cx : 650;
         const cSuprFecha = fechaSubs[2] ? fechaSubs[2].cx : 680;
-        const cSuprHora = horaSubs[2] ? horaSubs[2].cx : 715;
+        const cSuprHora = fechaSubs[2] ? fechaSubs[2].cx : 715;
 
         const cHorario = hHorario ? hHorario.cx : 745;
         const cCsv = hCsv ? hCsv.cx : 775;
@@ -1868,7 +1788,6 @@
         return { boletin, delegacion, dias, fechaPeticion, rows };
       }
 
-
       // ---------- Edición (solo supervisor) ----------
       $("btnEditHeader").addEventListener("click", () => {
         $("inpBoletin").value = state.boletin || "";
@@ -1994,7 +1913,6 @@
       const closeRowsModal = () => document.getElementById("editRowsModal").classList.remove("open");
       document.getElementById("btnCloseRowsModal").addEventListener("click", closeRowsModal);
       document.getElementById("btnCancelRowsModal").addEventListener("click", closeRowsModal);
-
 
       $("btnSaveRowsModal").addEventListener("click", async () => {
         try {
