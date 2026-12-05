@@ -3,9 +3,9 @@
   Aplicación: Sistema de Control de Acuses de Recibo de LTVs No Publicadas (ICECOF)
   Archivo: supervisor.html
   Autor: José Antonio Vázquez Mingorance
-  Fecha: 2026-12-03
-  Versión: 1.0.0
-  Descripción: Panel de supervisión para publicar/editar boletines LTV, revisar acuses por mesa y consultar el historial.
+  Fecha: 2026-12-05
+  Versión: 1.1.0
+  Descripción: Panel de supervisión para publicar/editar boletines LTV, gestionar cambio de turno, revisar acuses y consultar historial.
 -->
 <html lang="es">
 <head>
@@ -119,6 +119,27 @@
       flex-wrap: wrap;
       align-items: center;
       gap: 12px;
+    }
+
+    .btn-help {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border-radius: 50%;
+      font-weight: 800;
+      font-size: 0.95rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--accent-blue-bg);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: var(--accent-blue);
+    }
+
+    .btn-help:hover {
+      background: #0284c7;
+      color: #fff;
+      border-color: #38bdf8;
     }
 
     .clock-box {
@@ -311,6 +332,16 @@
     }
 
     .btn-primary:hover:not(:disabled) { background: #0369a1; }
+
+    .btn-warn {
+      border-color: rgba(245, 158, 11, 0.5);
+      color: #fcd34d;
+    }
+
+    .btn-warn:hover:not(:disabled) {
+      background: var(--warn-amber-bg);
+      border-color: var(--warn-amber);
+    }
 
     .btn-danger {
       border-color: rgba(239, 68, 68, 0.45);
@@ -629,6 +660,7 @@
     }
 
     .modal-box.small { max-width: 520px; }
+    .modal-box.medium { max-width: 760px; }
 
     .modal-header {
       padding: 14px 18px;
@@ -653,6 +685,33 @@
       justify-content: flex-end;
       gap: 10px;
     }
+
+    .help-block {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .help-block h4 {
+      color: var(--accent-blue);
+      font-size: 0.92rem;
+      font-weight: 800;
+    }
+
+    .help-block ul {
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 0.84rem;
+      color: var(--text-main);
+    }
+
+    .help-block li strong { color: #fff; }
 
     .form-grid {
       display: grid;
@@ -760,12 +819,11 @@
 
     .log-head { font-size: 0.82rem; color: var(--text-muted); margin-bottom: 8px; }
     .log-row {
-      display: grid; grid-template-columns: 28px 90px 1fr 150px 110px; gap: 10px; align-items: center;
+      display: grid; grid-template-columns: 28px 90px 150px 110px; gap: 10px; align-items: center;
       padding: 7px 10px; border-bottom: 1px solid var(--border); font-size: 0.85rem;
     }
     .log-n { color: var(--text-dim); font-family: var(--font-mono); }
     .log-desk { font-weight: 800; color: #fff; }
-    .log-by { color: #d1fae5; font-weight: 600; }
     .log-time { font-family: var(--font-mono); color: #34d399; font-size: 0.8rem; }
     .log-delay { font-family: var(--font-mono); color: var(--text-muted); font-size: 0.78rem; text-align: right; }
     .log-pending { margin-top: 10px; color: #fbbf24; font-size: 0.86rem; }
@@ -779,10 +837,6 @@
     .who-title { font-weight: 800; font-size: 0.9rem; color: var(--accent-blue); }
     .who-error { color: #fca5a5; font-size: 0.84rem; min-height: 1.2em; font-weight: 600; }
     .form-field select { width: 100%; padding: 9px 10px; }
-    /* v9: sin nombres */
-    .log-row { grid-template-columns: 28px 90px 150px 110px; }
-    @media (max-width: 720px) { .log-row { grid-template-columns: 24px 70px 1fr; } }
-
   </style>
 </head>
 <body>
@@ -796,6 +850,7 @@
         </div>
       </div>
       <div class="status-cluster">
+        <button type="button" class="btn-help" id="btnHelp" title="Ayuda sobre el funcionamiento del sistema">?</button>
         <button type="button" class="who-btn" id="btnWho">👤 Identificarse</button>
         <span class="conn" id="connDot" title="Conexión con el servidor">●</span>
         <div class="clock-box" id="liveClock">--/--/---- --:--:--</div>
@@ -850,6 +905,7 @@
           </div>
           <div class="toolbar-group">
             <button type="button" class="btn-primary" id="btnCopyActa" disabled>Copiar Acta de Acuses</button>
+            <button type="button" class="btn-warn sup-only" id="btnShiftChange" disabled title="Reinicia solo los acuses de recibo de las 7 mesas manteniendo el PDF y las LTVs">Cambio Turno</button>
             <button type="button" class="btn-danger sup-only" id="btnClearPanel" disabled>Vaciar Panel</button>
           </div>
         </div>
@@ -940,6 +996,38 @@
         </table>
       </div>
     </section>
+  </div>
+
+  <!-- MODAL AYUDA -->
+  <div class="modal-backdrop" id="helpModal">
+    <div class="modal-box medium">
+      <div class="modal-header">
+        <strong>ℹ️ Guía de Funcionamiento · Control de LTVs No Publicadas (ICECOF)</strong>
+        <button type="button" id="btnCloseHelpModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="help-block">
+          <h4>1. Panel del Supervisor (esta página)</h4>
+          <ul>
+            <li><strong>Publicación de boletines:</strong> Tras identificarse con el PIN, arrastre o seleccione el PDF de ICECOF. El sistema extrae automáticamente la tabla de 20 columnas y distribuye el boletín y el PDF original a las 7 mesas en tiempo real.</li>
+            <li><strong>Cambio Turno:</strong> Reinicia exclusivamente los acuses de recibo de las 7 mesas (volviendo todas a estado <em>PENDIENTE</em>) sin borrar el PDF ni las LTVs vigentes, permitiendo verificar que el turno entrante revisa y confirma las limitaciones activas.</li>
+            <li><strong>Vaciar Panel:</strong> Archiva el boletín actual en el historial y deja el panel sin boletín activo.</li>
+            <li><strong>Edición y Acta:</strong> Permite añadir avisos operativos urgentes, corregir filas sin perder firmas ya registradas, restaurar boletines del historial y copiar el <em>Acta de Acuses</em> con las horas exactas de confirmación.</li>
+          </ul>
+        </div>
+        <div class="help-block">
+          <h4>2. Vista de Puestos / Mesas (index.html)</h4>
+          <ul>
+            <li><strong>Notificación automática:</strong> Cuando el supervisor publica un boletín nuevo, las pantallas de las mesas reciben un aviso visual y sonoro automático.</li>
+            <li><strong>Consulta y marcado local:</strong> Cada mesa puede revisar tanto el documento PDF original como la tabla estructurada, y utilizar la estrella (<strong>☆ / ★</strong>) de la primera columna para resaltar localmente en su propio puesto las LTVs que afecten a su ámbito de control.</li>
+            <li><strong>Confirmación en 1 clic:</strong> Tras revisar el boletín (tanto al publicarse como tras un <em>Cambio Turno</em>), el operador pulsa <strong>«CONFIRMAR ENTERADO»</strong> en su mesa correspondiente para registrar la marca horaria de recepción.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-primary" id="btnOkHelpModal">Entendido</button>
+      </div>
+    </div>
   </div>
 
   <!-- MODAL EDITAR CABECERA -->
@@ -1103,6 +1191,16 @@
         }
         return btoa(bin);
       }
+
+      // ---------- Modal Ayuda ----------
+      const openHelpModal = () => $("helpModal").classList.add("open");
+      const closeHelpModal = () => $("helpModal").classList.remove("open");
+      $("btnHelp").addEventListener("click", openHelpModal);
+      $("btnCloseHelpModal").addEventListener("click", closeHelpModal);
+      $("btnOkHelpModal").addEventListener("click", closeHelpModal);
+      $("helpModal").addEventListener("click", (e) => {
+        if (e.target === $("helpModal")) closeHelpModal();
+      });
 
       // ---------- Estado ----------
       const emptyState = () => ({
@@ -1293,6 +1391,7 @@
 
         $("btnEditHeader").disabled = !act;
         $("btnCopyActa").disabled = !act;
+        $("btnShiftChange").disabled = !act || confirmedCount === 0;
         $("btnClearPanel").disabled = !act;
         $("btnEditRows").disabled = !act;
         $("brandSub").textContent = `Panel operativo de confirmación en 1 clic para las ${total} mesas`;
@@ -1477,7 +1576,7 @@
       setInterval(updateClock, 1000);
       updateClock();
 
-      // ---------- Acuse de las mesas (cualquier mesa puede pulsar cualquiera) ----------
+      // ---------- Acuse de las mesas ----------
       $("desksGrid").addEventListener("click", async (e) => {
         const confirmBtn = e.target.closest("[data-desk-confirm]");
         if (confirmBtn && state.active) {
@@ -1503,6 +1602,37 @@
           } catch (err) {
             showToast(err.message, true);
           }
+          await poll(true);
+        }
+      });
+
+      // ---------- Cambio de Turno (vacía solo acuses, conserva PDF y LTVs) ----------
+      $("btnShiftChange").addEventListener("click", async () => {
+        if (!state.active || !isSupMode()) return;
+        const confirmedDesks = [];
+        for (let i = 1; i <= N(); i++) {
+          if (state.desks[i] && state.desks[i].confirmed) {
+            confirmedDesks.push(String(i));
+          }
+        }
+        if (confirmedDesks.length === 0) {
+          showToast("No hay acuses registrados que reiniciar.");
+          return;
+        }
+        if (!confirm(`CAMBIO DE TURNO: Se reiniciarán los acuses de recibo (${confirmedDesks.length} mesa/s) para que el nuevo turno confirme la lectura, manteniendo el PDF y las LTVs actuales.\n\n¿Deseas continuar?`)) {
+          return;
+        }
+
+        const btn = $("btnShiftChange");
+        btn.disabled = true;
+        try {
+          for (const deskId of confirmedDesks) {
+            await api("/api/undo", { method: "POST", body: { desk: deskId, bulletinId: state.id } });
+          }
+          await poll(true);
+          showToast("Cambio de turno aplicado: acuses reiniciados en las 7 mesas.");
+        } catch (err) {
+          showToast("Error al reiniciar acuses: " + err.message, true);
           await poll(true);
         }
       });
@@ -1590,7 +1720,7 @@
         }
       }
 
-      // ---------- Visor del PDF original (para todos) ----------
+      // ---------- Visor del PDF original ----------
       async function renderPdfCanvases(pdfDoc) {
         const container = $("pdfCanvasContainer");
         container.innerHTML = "";
