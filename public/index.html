@@ -3,8 +3,8 @@
   Aplicación: Sistema de Control de Acuses de Recibo de LTVs No Publicadas (ICECOF)
   Archivo: index.html
   Autor: José Antonio Vázquez Mingorance
-  Fecha: 2026-12-03
-  Versión: 1.0.0
+  Fecha: 2026-12-05
+  Versión: 1.1.0
   Descripción: Vista de mesa para consultar el boletín LTV activo, visualizar el PDF y registrar el acuse de recibo.
 -->
 <html lang="es">
@@ -119,6 +119,27 @@
       flex-wrap: wrap;
       align-items: center;
       gap: 12px;
+    }
+
+    .btn-help {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border-radius: 50%;
+      font-weight: 800;
+      font-size: 0.95rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--accent-blue-bg);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: var(--accent-blue);
+    }
+
+    .btn-help:hover {
+      background: #0284c7;
+      color: #fff;
+      border-color: #38bdf8;
     }
 
     .clock-box {
@@ -665,6 +686,7 @@
     }
 
     .modal-box.small { max-width: 520px; }
+    .modal-box.medium { max-width: 760px; }
 
     .modal-header {
       padding: 14px 18px;
@@ -689,6 +711,33 @@
       justify-content: flex-end;
       gap: 10px;
     }
+
+    .help-block {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .help-block h4 {
+      color: var(--accent-blue);
+      font-size: 0.92rem;
+      font-weight: 800;
+    }
+
+    .help-block ul {
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 0.84rem;
+      color: var(--text-main);
+    }
+
+    .help-block li strong { color: #fff; }
 
     .form-grid {
       display: grid;
@@ -811,6 +860,7 @@
         </div>
       </div>
       <div class="status-cluster">
+        <button type="button" class="btn-help" id="btnHelp" title="Ayuda sobre el funcionamiento del sistema">?</button>
         <span class="conn" id="connDot" title="Conexión con el servidor">●</span>
         <div class="clock-box" id="liveClock">--/--/---- --:--:--</div>
         <div class="global-badge" id="globalStatusBadge">
@@ -952,6 +1002,38 @@
     </section>
   </div>
 
+  <!-- MODAL AYUDA -->
+  <div class="modal-backdrop" id="helpModal">
+    <div class="modal-box medium">
+      <div class="modal-header">
+        <strong>ℹ️ Guía de Funcionamiento · Control de LTVs No Publicadas (ICECOF)</strong>
+        <button type="button" id="btnCloseHelpModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="help-block">
+          <h4>1. Vista de Puestos / Mesas (esta pantalla)</h4>
+          <ul>
+            <li><strong>Aviso automático de boletín:</strong> Cuando el supervisor publica un boletín nuevo, la pantalla muestra una notificación y emite un aviso sonoro.</li>
+            <li><strong>Consulta del PDF y tabla LTV:</strong> Permite revisar el documento PDF original de ICECOF y la tabla estructurada con las 20 columnas de cada limitación.</li>
+            <li><strong>Marcado visual por puesto (☆ / ★):</strong> Al pulsar la estrella de la primera columna se resalta la limitación en ámbar únicamente en este ordenador, facilitando el seguimiento de las LTVs que afectan a su mesa.</li>
+            <li><strong>Confirmación de lectura:</strong> Una vez revisado el boletín (o tras un relevo/cambio de turno), pulse <strong>«CONFIRMAR ENTERADO»</strong> en la tarjeta de su mesa para registrar la hora del acuse de recibo.</li>
+          </ul>
+        </div>
+        <div class="help-block">
+          <h4>2. Panel del Supervisor (supervisor.html)</h4>
+          <ul>
+            <li><strong>Publicación y edición:</strong> El supervisor carga el PDF de ICECOF, añade notas operativas urgentes si procede y supervisa en tiempo real el orden y la hora de llegada de los acuses de las 7 mesas.</li>
+            <li><strong>Cambio de Turno:</strong> Dispone del botón <strong>«Cambio Turno»</strong> para reiniciar únicamente los acuses de recibo sin retirar el boletín activo, asegurando que el turno entrante revisa y confirma las LTVs vigentes.</li>
+            <li><strong>Acta e Historial:</strong> Permite copiar el acta completa de acuses al portapapeles y consultar o restaurar boletines archivados.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-primary" id="btnOkHelpModal">Entendido</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL EDITAR CABECERA -->
   <div class="modal-backdrop" id="editHeaderModal">
     <div class="modal-box small">
@@ -1069,30 +1151,30 @@
         setTimeout(() => el.remove(), 5500);
       }
 
- async function beep() {
-  try {
-    const C = window.AudioContext || window.webkitAudioContext;
-    const ctx = new C();
-    if (ctx.state === "suspended") await ctx.resume();
+      async function beep() {
+        try {
+          const C = window.AudioContext || window.webkitAudioContext;
+          const ctx = new C();
+          if (ctx.state === "suspended") await ctx.resume();
 
-    const playTone = (freq, startOffset, duration) => {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.connect(g);
-      g.connect(ctx.destination);
-      o.type = "sine";
-      o.frequency.value = freq;
-      g.gain.value = 0.2;
-      const t0 = ctx.currentTime + startOffset;
-      o.start(t0);
-      o.stop(t0 + duration);
-    };
+          const playTone = (freq, startOffset, duration) => {
+            const o = ctx.createOscillator();
+            const g = ctx.createGain();
+            o.connect(g);
+            g.connect(ctx.destination);
+            o.type = "sine";
+            o.frequency.value = freq;
+            g.gain.value = 0.2;
+            const t0 = ctx.currentTime + startOffset;
+            o.start(t0);
+            o.stop(t0 + duration);
+          };
 
-    playTone(880, 0, 0.18);
-    playTone(1046, 0.22, 0.22);
-    setTimeout(() => { ctx.close().catch(() => {}); }, 800);
-  } catch (e) {}
-}
+          playTone(880, 0, 0.18);
+          playTone(1046, 0.22, 0.22);
+          setTimeout(() => { ctx.close().catch(() => {}); }, 800);
+        } catch (e) {}
+      }
 
       function readFileAsArrayBuffer(file) {
         if (typeof file.arrayBuffer === "function") return file.arrayBuffer();
@@ -1113,6 +1195,16 @@
         }
         return btoa(bin);
       }
+
+      // ---------- Modal Ayuda ----------
+      const openHelpModal = () => $("helpModal").classList.add("open");
+      const closeHelpModal = () => $("helpModal").classList.remove("open");
+      $("btnHelp").addEventListener("click", openHelpModal);
+      $("btnCloseHelpModal").addEventListener("click", closeHelpModal);
+      $("btnOkHelpModal").addEventListener("click", closeHelpModal);
+      $("helpModal").addEventListener("click", (e) => {
+        if (e.target === $("helpModal")) closeHelpModal();
+      });
 
       // ---------- Estado ----------
       const emptyState = () => ({
@@ -1493,7 +1585,7 @@
       setInterval(updateClock, 1000);
       updateClock();
 
-      // ---------- Acuse de las mesas (cualquier mesa puede pulsar cualquiera) ----------
+      // ---------- Acuse de las mesas ----------
       $("desksGrid").addEventListener("click", async (e) => {
         const confirmBtn = e.target.closest("[data-desk-confirm]");
         if (confirmBtn && state.active) {
@@ -1606,7 +1698,7 @@
         }
       }
 
-      // ---------- Visor del PDF original (para todos) ----------
+      // ---------- Visor del PDF original ----------
       async function renderPdfCanvases(pdfDoc) {
         const container = $("pdfCanvasContainer");
         container.innerHTML = "";
